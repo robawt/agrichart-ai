@@ -1,0 +1,54 @@
+// AgriChart AI — database schema
+// SQLite provider for local-first development.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Mandi {
+  id       Int    @id @default(autoincrement())
+  name     String
+  district String
+  state    String
+
+  prices DailyPrice[]
+
+  @@unique([name, district, state])
+  @@map("mandis")
+}
+
+model Commodity {
+  id       Int    @id @default(autoincrement())
+  name     String
+  variety  String
+  category String
+  unit     String
+
+  prices DailyPrice[]
+
+  @@unique([name, variety])
+  @@map("commodities")
+}
+
+model DailyPrice {
+  id          Int      @id @default(autoincrement())
+  mandiId     Int
+  commodityId Int
+  minPrice    Float
+  maxPrice    Float
+  modalPrice  Float
+  date        DateTime
+
+  mandi     Mandi     @relation(fields: [mandiId], references: [id], onDelete: Cascade)
+  commodity Commodity @relation(fields: [commodityId], references: [id], onDelete: Cascade)
+
+  @@unique([mandiId, commodityId, date])
+  @@index([commodityId, date])
+  @@index([mandiId, date])
+  @@map("daily_prices")
+}
