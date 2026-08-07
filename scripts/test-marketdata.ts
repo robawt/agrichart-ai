@@ -10,11 +10,11 @@ async function main() {
   const tomato = await getLatestMarketPrices('tomato');
   console.log(`tomato filter: ${tomato.length} rows (case-insensitive)`);
 
-  const guntur = await getLatestMarketPrices(undefined, 'Guntur');
-  console.log(`Guntur filter: ${guntur.length} rows`);
+  const hyderabad = await getLatestMarketPrices(undefined, 'Hyderabad');
+  console.log(`Hyderabad filter: ${hyderabad.length} rows`);
 
-  const combo = await getLatestMarketPrices('Onion', 'Nashik');
-  console.log(`Onion+Nashik: ${combo.length} rows, source=${combo[0]?.source}`);
+  const combo = await getLatestMarketPrices('Onion', 'Siddipet');
+  console.log(`Onion+Siddipet: ${combo.length} rows, source=${combo[0]?.source}`);
 
   const none = await getLatestMarketPrices('Unobtanium');
   console.log(`unknown commodity: ${none.length} rows (no crash)`);

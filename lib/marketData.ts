@@ -55,6 +55,7 @@ export interface MarketPrice {
   mandi: Mandi['name'];
   district: Mandi['district'];
   state: Mandi['state'];
+  distanceKm: Mandi['distanceKm'];
   commodity: Commodity['name'];
   variety: Commodity['variety'];
   category: Commodity['category'];
@@ -70,6 +71,7 @@ interface FallbackRecord {
   mandi: string;
   district: string;
   state: string;
+  distanceKm: number;
   commodity: string;
   variety: string;
   category: string;
@@ -131,6 +133,7 @@ async function fromDatabase(
       mandi: r.mandi.name,
       district: r.mandi.district,
       state: r.mandi.state,
+      distanceKm: r.mandi.distanceKm,
       commodity: r.commodity.name,
       variety: r.commodity.variety,
       category: r.commodity.category,

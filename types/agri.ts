@@ -13,6 +13,9 @@ export interface Mandi {
   name: string;
   district: string;
   state: string;
+  /** Straight-line distance (km) from the reference "home" mandi used for
+   * transport-cost estimates. 0 for whichever mandi is treated as local. */
+  distanceKm: number;
 }
 
 export interface Commodity {

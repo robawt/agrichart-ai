@@ -1,41 +1,44 @@
 /**
  * AgriChart AI — database seed.
- * Populates 5 major commodities across 4 major mandis in
- * Telangana, Andhra Pradesh and Maharashtra with ~7 days of
- * realistic daily prices (₹ per quintal, indicative of typical
- * Agmarknet modal-price ranges).
+ * Populates 16 commodities (vegetables, fruits, cash crops, cereals) across
+ * 4 Telangana mandis with ~7 days of realistic daily prices (₹ per quintal,
+ * indicative of typical Agmarknet modal-price ranges). Mirrors the values
+ * in the generator that produced data/mandi_prices_fallback.json, so the
+ * live DB and the offline fallback tell a consistent story.
  */
 
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+// Gajwel is treated as the farmer's local/home mandi (distanceKm: 0) for
+// lib/calculators.ts's transport-cost math; the other three are real
+// distances (approximate, road-distance order of magnitude) from there.
 const MANDIS = [
-  { name: 'Bowenpally Market Yard', district: 'Hyderabad', state: 'Telangana' },
-  { name: 'Guntur Market Yard', district: 'Guntur', state: 'Andhra Pradesh' },
-  { name: 'Kurnool Market Committee', district: 'Kurnool', state: 'Andhra Pradesh' },
-  { name: 'Lasalgaon APMC', district: 'Nashik', state: 'Maharashtra' },
+  { name: 'Gajwel APMC', district: 'Siddipet', state: 'Telangana', distanceKm: 0 },
+  { name: 'Bowenpally APMC', district: 'Hyderabad', state: 'Telangana', distanceKm: 68 },
+  { name: 'Rythu Bazar Kukatpally', district: 'Hyderabad', state: 'Telangana', distanceKm: 72 },
+  { name: 'Warangal APMC', district: 'Warangal', state: 'Telangana', distanceKm: 140 },
 ] as const;
 
 const COMMODITIES = [
-  { name: 'Tomato', variety: 'Hybrid', category: 'Vegetable', unit: 'Quintal' },
-  { name: 'Onion', variety: 'Nasik Red', category: 'Vegetable', unit: 'Quintal' },
-  { name: 'Potato', variety: 'Jyoti', category: 'Vegetable', unit: 'Quintal' },
-  { name: 'Rice', variety: 'Sona Masoori', category: 'Cereal', unit: 'Quintal' },
-  { name: 'Cotton', variety: 'Shankar-6', category: 'Fibre Crop', unit: 'Quintal' },
+  { name: 'Tomato', variety: 'Hybrid', category: 'Vegetable', unit: 'Quintal', base: 1650 },
+  { name: 'Onion', variety: 'Nasik Red', category: 'Vegetable', unit: 'Quintal', base: 2200 },
+  { name: 'Potato', variety: 'Jyoti', category: 'Vegetable', unit: 'Quintal', base: 1400 },
+  { name: 'Green Chilli', variety: 'Local', category: 'Vegetable', unit: 'Quintal', base: 4200 },
+  { name: 'Okra', variety: 'Bhindi', category: 'Vegetable', unit: 'Quintal', base: 2600 },
+  { name: 'Brinjal', variety: 'Local', category: 'Vegetable', unit: 'Quintal', base: 1600 },
+  { name: 'Cauliflower', variety: 'Local', category: 'Vegetable', unit: 'Quintal', base: 1400 },
+  { name: 'Cabbage', variety: 'Local', category: 'Vegetable', unit: 'Quintal', base: 1100 },
+  { name: 'Banana', variety: 'Robusta', category: 'Fruit', unit: 'Quintal', base: 1300 },
+  { name: 'Mango', variety: 'Banganapalli', category: 'Fruit', unit: 'Quintal', base: 3400 },
+  { name: 'Papaya', variety: 'Local', category: 'Fruit', unit: 'Quintal', base: 1100 },
+  { name: 'Guava', variety: 'Local', category: 'Fruit', unit: 'Quintal', base: 2000 },
+  { name: 'Cotton', variety: 'Shankar-6', category: 'Cash Crop', unit: 'Quintal', base: 7150 },
+  { name: 'Rice', variety: 'Sona Masoori', category: 'Cereal', unit: 'Quintal', base: 2200 },
+  { name: 'Wheat', variety: 'Sharbati', category: 'Cereal', unit: 'Quintal', base: 2300 },
+  { name: 'Maize', variety: 'Hybrid', category: 'Cereal', unit: 'Quintal', base: 2000 },
 ] as const;
-
-/**
- * Baseline modal prices (₹/quintal) per mandi per commodity, reflecting
- * regional supply differences — e.g. Lasalgaon (India's onion bowl) prices
- * onions lower, while Guntur's tomato belt prices tomatoes lower.
- */
-const BASE_MODAL: Record<string, Record<string, number>> = {
-  'Bowenpally Market Yard': { Tomato: 1800, Onion: 2200, Potato: 1500, Rice: 3800, Cotton: 7100 },
-  'Guntur Market Yard': { Tomato: 1400, Onion: 2400, Potato: 1650, Rice: 3600, Cotton: 7300 },
-  'Kurnool Market Committee': { Tomato: 1550, Onion: 2350, Potato: 1600, Rice: 3500, Cotton: 7450 },
-  'Lasalgaon APMC': { Tomato: 1700, Onion: 1900, Potato: 1450, Rice: 3900, Cotton: 7050 },
-};
 
 /** Deterministic pseudo-random in [0, 1) so reseeding is reproducible. */
 function seededRandom(seed: number): number {
@@ -57,7 +60,11 @@ async function main() {
   console.log(`  Created ${mandis.length} mandis`);
 
   const commodities = await Promise.all(
-    COMMODITIES.map((c) => prisma.commodity.create({ data: c })),
+    COMMODITIES.map((c) =>
+      prisma.commodity.create({
+        data: { name: c.name, variety: c.variety, category: c.category, unit: c.unit },
+      }),
+    ),
   );
   console.log(`  Created ${commodities.length} commodities`);
 
@@ -71,18 +78,22 @@ async function main() {
     date: Date;
   }[] = [];
 
-  for (const mandi of mandis) {
-    for (const commodity of commodities) {
-      const base = BASE_MODAL[mandi.name][commodity.name];
+  mandis.forEach((mandi, mi) => {
+    commodities.forEach((commodity, ci) => {
+      const base = COMMODITIES[ci].base;
       for (let dayOffset = DAYS - 1; dayOffset >= 0; dayOffset--) {
         const date = new Date();
         date.setHours(0, 0, 0, 0);
         date.setDate(date.getDate() - dayOffset);
 
-        // Daily fluctuation of ±8%, deterministic per (mandi, commodity, day).
-        const seed = mandi.id * 1000 + commodity.id * 100 + dayOffset;
-        const fluctuation = 0.92 + seededRandom(seed) * 0.16;
-        const modal = Math.round(base * fluctuation);
+        // ±12% mandi/commodity variation (matches the fallback-JSON
+        // generator) so there's always a genuine "best mandi" per crop,
+        // plus day-to-day fluctuation on top.
+        const mandiSeed = mi * 1000 + ci * 37 + 7;
+        const mandiFluctuation = 0.88 + seededRandom(mandiSeed) * 0.24;
+        const daySeed = mandi.id * 1000 + commodity.id * 100 + dayOffset;
+        const dayFluctuation = 0.96 + seededRandom(daySeed) * 0.08;
+        const modal = Math.round(base * mandiFluctuation * dayFluctuation);
         const minPrice = Math.round(modal * 0.85);
         const maxPrice = Math.round(modal * 1.15);
 
@@ -95,8 +106,8 @@ async function main() {
           date,
         });
       }
-    }
-  }
+    });
+  });
 
   const result = await prisma.dailyPrice.createMany({ data: prices });
   console.log(`  Created ${result.count} daily price records`);

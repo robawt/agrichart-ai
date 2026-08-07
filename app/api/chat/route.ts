@@ -40,8 +40,9 @@ const MAX_HISTORY_TURNS = 8;
 const MAX_REPLY_CHARS = 420;
 
 const ALLOWED_TOPICS =
-  'Indian agriculture, mandi (market) prices, crop management, weather impact on farming, ' +
-  'government farming schemes, and crop-selling strategy';
+  'Indian agriculture, mandi (market) prices, crop management, fertilizers, weather impact on ' +
+  'farming, government farming schemes, and crop-selling strategy (including whether the cost ' +
+  'of transporting a crop to a farther mandi is worth it)';
 
 function buildSystemPrompt(language: string, prices: unknown): string {
   return [
@@ -57,7 +58,15 @@ function buildSystemPrompt(language: string, prices: unknown): string {
     'Keep every reply to 2-3 short sentences in plain, non-technical words. This is read aloud ' +
       'by text-to-speech, so never use bullet points, markdown, or dense numeric tables — say ' +
       'numbers the way you would speak them.',
-    `Today's mandi prices you can reference (JSON, may be incomplete): ${JSON.stringify(prices)}.`,
+    `Today's mandi prices you can reference (JSON, may be incomplete): ${JSON.stringify(prices)}. ` +
+      'Each entry includes distanceKm — the road distance from the farmer\'s local mandi. If ' +
+      'asked whether a trip to a farther mandi is worth it, reason about it qualitatively ' +
+      '(a big price gap can still be worth a long trip; a small gap usually is not), but do not ' +
+      'invent a precise ₹ transport-cost figure yourself — the app shows an exact, calculated ' +
+      'comparison card alongside your reply for that, so keep your own answer qualitative and ' +
+      'defer to the numbers already on screen rather than restating or guessing at them.',
+    'If asked to convert a price into crates (25kg) or bags (50kg) instead of quintals (100kg), ' +
+      'you may do that simple arithmetic yourself and state the result plainly.',
   ].join(' ');
 }
 

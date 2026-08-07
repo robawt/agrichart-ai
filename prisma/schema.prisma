@@ -11,10 +11,13 @@ datasource db {
 }
 
 model Mandi {
-  id       Int    @id @default(autoincrement())
-  name     String
-  district String
-  state    String
+  id         Int    @id @default(autoincrement())
+  name       String
+  district   String
+  state      String
+  /// Distance in km from the reference "home" mandi, for transport-cost
+  /// estimates in lib/calculators.ts. 0 for whichever mandi is local.
+  distanceKm Float  @default(0)
 
   prices DailyPrice[]
 

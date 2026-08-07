@@ -2,15 +2,10 @@
    AgriChart AI — design system.
 
    Grounded in the mandi (market yard) itself rather than generic dark-SaaS:
-   charcoal like a chalked price-slate, marigold/turmeric for the accent
-   (the colour of the garlands sold at market gates), harvest green and
-   terracotta for listening/error states. High local contrast is a real
-   requirement here, not just a style — this runs on cheap screens in
-   direct sun.
-
-   This file previously styled a single-result "advisory ticket" flow; it
-   now styles a full chat thread instead (see app/page.tsx). The QR poster
-   page's styles at the bottom are untouched by that change.
+   charcoal like a chalked price-slate, marigold/turmeric accent, harvest
+   green + terracotta for meaningful colour (listening, verdicts). High
+   local contrast is a real requirement, not just style — this runs on
+   cheap screens in direct sun.
    ========================================================================== */
 
 * {
@@ -102,14 +97,14 @@ input:focus-visible {
   gap: 22px;
 }
 
-/* The chat layout fills the viewport height so the message list can scroll
-   internally and the input bar can stay pinned at the bottom, instead of
-   the whole page scrolling like a normal document. */
-.chat-app-main {
+/* Fills the viewport height: a fixed hero up top (mic, unit toggle, crop
+   carousel — never changes shape) and a chat panel below that scrolls
+   internally within whatever height remains. */
+.voice-first-main {
   height: 100vh;
   max-height: 100vh;
   padding-bottom: 14px;
-  gap: 12px;
+  gap: 10px;
 }
 
 .card {
@@ -123,10 +118,10 @@ input:focus-visible {
    -------------------------------------------------------------------------- */
 
 .header-card {
-  padding: 14px 16px 16px;
+  padding: 12px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -138,7 +133,7 @@ input:focus-visible {
 }
 
 .wordmark {
-  font-size: 25px;
+  font-size: 23px;
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: 0.2px;
@@ -153,22 +148,27 @@ input:focus-visible {
 }
 
 .powered-by {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
   font-weight: 600;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 .lang-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .lang-btn {
-  flex: 1;
-  min-height: 44px;
+  flex-shrink: 0;
+  min-width: 64px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: var(--r-sm);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   background: var(--surface-2);
   color: var(--ink);
@@ -187,18 +187,246 @@ input:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Chat thread
+   Hero — the one dominant, unmistakable action.
    -------------------------------------------------------------------------- */
+
+.hero-mic-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 2px;
+  flex-shrink: 0;
+}
+
+.hero-mic-wrap {
+  position: relative;
+}
+
+.hero-mic-btn {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  font-size: 42px;
+  line-height: 1;
+  color: var(--bg);
+  background: var(--harvest);
+  border: 4px solid rgba(245, 236, 216, 0.18);
+  transition: background-color 0.15s, transform 0.1s;
+}
+
+.hero-mic-btn:active {
+  transform: scale(0.96);
+}
+
+.hero-mic-btn.is-listening {
+  background: var(--vermilion);
+}
+
+.hero-mic-btn:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  border-color: var(--border);
+  animation: none !important;
+}
+
+.hero-mic-btn.is-idle-pulse {
+  animation: idle-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes idle-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(123, 160, 91, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(123, 160, 91, 0);
+  }
+}
+
+.hero-mic-wrap.is-listening-ring::before,
+.hero-mic-wrap.is-listening-ring::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 3px solid var(--vermilion);
+  pointer-events: none;
+  animation: mic-ring 1.6s ease-out infinite;
+}
+
+.hero-mic-wrap.is-listening-ring::after {
+  animation-delay: 0.8s;
+}
+
+@keyframes mic-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.hero-mic-caption {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--marigold);
+  text-align: center;
+  max-width: 300px;
+  min-height: 18px;
+}
+
+.hero-mic-caption.is-listening {
+  color: var(--vermilion);
+}
+
+/* --------------------------------------------------------------------------
+   Unit toggle — translates the government per-quintal price into the
+   containers a farmer actually trades in.
+   -------------------------------------------------------------------------- */
+
+.unit-toggle-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.unit-pill {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.unit-pill.is-active {
+  background: var(--marigold-dim);
+  border-color: var(--marigold);
+  color: var(--marigold);
+}
+
+.unit-pill:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Crop carousel — grouped with the hero mic, not the chat panel: tapping
+   one is the same "no typing, no reading" affordance as speaking.
+   -------------------------------------------------------------------------- */
+
+.crop-carousel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+
+.crop-carousel {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 2px 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.crop-chip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  white-space: nowrap;
+  min-height: 40px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.crop-chip:active {
+  transform: scale(0.96);
+  background: var(--harvest-dim);
+  border-color: var(--harvest);
+}
+
+.crop-chip-icon {
+  font-size: 16px;
+}
+
+.crop-chip-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   Chat panel — the one scrolling log: replies and comparison cards
+   together, in the order they actually happened.
+   -------------------------------------------------------------------------- */
+
+.chat-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.quick-chips-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  flex-shrink: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.quick-chip {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quick-chip:active {
+  transform: scale(0.96);
+  border-color: var(--marigold);
+}
 
 .chat-scroll {
   flex: 1;
-  min-height: 0; /* required for a flex child to actually scroll, not stretch */
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 6px 2px;
+  padding: 4px 2px;
 }
 
 .chat-row {
@@ -216,19 +444,19 @@ input:focus-visible {
 }
 
 .chat-avatar {
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
   flex-shrink: 0;
   padding-bottom: 6px;
 }
 
 .chat-bubble {
-  max-width: 80%;
-  padding: 10px 14px;
+  max-width: 82%;
+  padding: 9px 12px;
   border-radius: var(--r-md);
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   animation: enter 0.25s ease-out both;
 }
 
@@ -245,9 +473,15 @@ input:focus-visible {
   border-bottom-left-radius: 4px;
 }
 
+.chat-bubble-content-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .chat-bubble-text {
-  font-size: 16px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.42;
   font-weight: 600;
   white-space: pre-wrap;
   word-break: break-word;
@@ -322,152 +556,183 @@ input:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Crop quick-insert shortcuts
+   Mandi comparison card — the "3x hierarchy, dual-encoded" moment.
+   Deliberately NOT the same visual language as a chat bubble: this is a
+   computed result, not a conversational turn, and looks like one — a
+   ticket/receipt, full width in the log, with the winning mandi rendered
+   at roughly 3x the visual weight of any alternative. Colour is always
+   paired with an icon (👍😊 / ✋😟 / 📍), never colour alone.
    -------------------------------------------------------------------------- */
 
-.crop-shortcuts-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
+.compare-empty {
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  font-style: italic;
+  text-align: center;
 }
 
-.section-label {
-  font-size: 13px;
+.compare-card-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 8px;
+  scroll-margin-top: 10px;
+  animation: enter 0.3s ease-out both;
+}
+
+.compare-best {
+  border: 2px solid var(--harvest);
+  background: var(--harvest-dim);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.compare-best-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  background: var(--harvest);
+  color: var(--harvest-ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 6px;
+}
+
+.compare-best-mandi {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.compare-best-profit {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--harvest);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  margin-top: 4px;
+}
+
+.compare-best-sub {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  font-weight: 700;
+}
+
+.compare-best-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.compare-alt-label {
+  font-size: 11px;
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.3px;
+  padding-left: 4px;
 }
 
-.crop-shortcuts {
+.compare-alt-row {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 0 2px 2px;
   -webkit-overflow-scrolling: touch;
 }
 
-.crop-chip {
+.compare-alt-card {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
+  width: 128px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
   border: 1.5px solid var(--border);
-  white-space: nowrap;
-  min-height: 44px;
-  transition: background-color 0.15s, border-color 0.15s;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.crop-chip:active {
-  transform: scale(0.96);
-  background: var(--harvest-dim);
-  border-color: var(--harvest);
+.compare-alt-card.is-loss {
+  border-color: var(--vermilion);
+  background: var(--vermilion-dim);
 }
 
-.crop-chip-icon {
-  font-size: 18px;
+.compare-alt-icon {
+  font-size: 15px;
+  margin-bottom: 2px;
 }
 
-.crop-chip-name {
-  font-size: 14px;
+.compare-alt-mandi {
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* --------------------------------------------------------------------------
-   Listening preview + no-voice note
-   -------------------------------------------------------------------------- */
+.compare-alt-profit {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 
-.listening-preview {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: var(--r-pill);
-  background: var(--vermilion-dim);
+.compare-alt-card.is-loss .compare-alt-profit {
   color: var(--vermilion);
-  font-size: 14px;
-  font-weight: 700;
-  flex-shrink: 0;
 }
 
-.listening-preview-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--vermilion);
-  flex-shrink: 0;
-  animation: mic-ring 1.2s ease-out infinite;
+.compare-alt-warning {
+  font-size: 10px;
+  color: var(--vermilion);
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 2px;
 }
 
-@keyframes mic-ring {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-.no-voice-note {
-  font-size: 13px;
+.compare-footer {
+  font-size: 11px;
   color: var(--muted);
   text-align: center;
-  flex-shrink: 0;
+  font-style: italic;
 }
 
 /* --------------------------------------------------------------------------
-   Input bar
+   Compact input row inside the chat panel — text only, deliberately no
+   mic here (the hero mic above is the one obvious primary action).
    -------------------------------------------------------------------------- */
 
-.chat-inputbar {
+.chat-inputbar-compact {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.chat-mic-btn {
-  flex-shrink: 0;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  font-size: 24px;
-  background: var(--harvest);
-  color: var(--bg);
-  border: 2px solid rgba(245, 236, 216, 0.18);
-  transition: background-color 0.15s, transform 0.1s;
-}
-
-.chat-mic-btn:active {
-  transform: scale(0.94);
-}
-
-.chat-mic-btn.is-listening {
-  background: var(--vermilion);
-}
-
-.chat-mic-btn:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
 }
 
 .chat-text-input {
   flex: 1;
   min-width: 0;
-  min-height: 52px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: var(--r-pill);
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .chat-text-input:disabled {
@@ -476,13 +741,13 @@ input:focus-visible {
 
 .chat-send-btn {
   flex-shrink: 0;
-  min-height: 52px;
-  padding: 0 20px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: var(--r-pill);
   background: var(--marigold);
   color: var(--marigold-ink);
   font-weight: 800;
-  font-size: 15px;
+  font-size: 14px;
   transition: opacity 0.15s, transform 0.1s;
 }
 
@@ -529,7 +794,7 @@ input:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   QR poster page (app/qr/page.tsx) — unaffected by the chat refactor above.
+   QR poster page (app/qr/page.tsx) — unaffected by any of the above.
    -------------------------------------------------------------------------- */
 
 .qr-page {
@@ -612,10 +877,13 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .listening-preview-dot,
+  .hero-mic-wrap.is-listening-ring::before,
+  .hero-mic-wrap.is-listening-ring::after,
+  .hero-mic-btn.is-idle-pulse,
   .animate-enter,
   .shimmer,
   .chat-bubble,
+  .compare-card-wrap,
   .typing-cursor,
   .thinking-dot {
     animation: none !important;
