@@ -3,7 +3,7 @@
  *
  * POST /api/chat
  *   body: { messages: { sender: 'user' | 'assistant', text: string }[], language: string }
- *   response: { reply: string, action: 'SELL_NOW' | 'HOLD' | 'TRANSPORT' | null, source: 'groq' | 'fallback' }
+ *   response: { reply: string, source: 'groq' | 'fallback' }
  *
  * Replaces the old one-shot /api/advisory call as the page's primary
  * interface: the client sends the whole conversation so far each turn
@@ -12,17 +12,9 @@
  * prompt on every turn, so a follow-up like "what about onion?" still has
  * real numbers behind it rather than whatever the model remembers saying.
  *
- * `action` brings back the old traffic-light verdict (SELL_NOW/HOLD/
- * TRANSPORT) from the one-shot advisory route, but as an optional tag on
- * a chat turn rather than the whole UI's state: null for anything that
- * isn't a sell-or-not decision (weather, schemes, general crop advice),
- * set only when the question genuinely calls for one. The client colors
- * that specific message's bubble accordingly — see app/page.tsx.
- *
  * Same "always HTTP 200" contract as the rest of this app: no key,
  * timeout, or malformed response ever surfaces as an error page — they
- * degrade to a static, still-on-topic, still-in-the-right-language reply
- * (with action: null — a degraded reply has no real basis for a verdict).
+ * degrade to a static, still-on-topic, still-in-the-right-language reply.
  *
  * Note: /api/advisory and /api/predictions are left in place, unused by
  * the current UI. This route doesn't replace them on disk, only in what
@@ -35,9 +27,6 @@ import { getLatestMarketPrices } from '../../../lib/marketData';
 import { callGroq, getGroqApiKey, type GroqMessage } from '../../../lib/groq';
 
 export const dynamic = 'force-dynamic';
-
-type Action = 'SELL_NOW' | 'HOLD' | 'TRANSPORT' | null;
-const VALID_ACTIONS = new Set(['SELL_NOW', 'HOLD', 'TRANSPORT']);
 
 interface ChatTurn {
   sender: 'user' | 'assistant';
@@ -69,13 +58,6 @@ function buildSystemPrompt(language: string, prices: unknown): string {
       'by text-to-speech, so never use bullet points, markdown, or dense numeric tables — say ' +
       'numbers the way you would speak them.',
     `Today's mandi prices you can reference (JSON, may be incomplete): ${JSON.stringify(prices)}.`,
-    'Respond with ONLY a JSON object: {"reply": "...", "action": "SELL_NOW" | "HOLD" | ' +
-      '"TRANSPORT" | null}. Set "action" only when the user is asking whether/where/when to ' +
-      'sell a specific crop: SELL_NOW if today\'s price is good and they should sell now, HOLD ' +
-      'if they should wait for a better price, TRANSPORT if a different mandi is paying enough ' +
-      'more to be worth the trip. For anything else — weather, schemes, crop care, general ' +
-      'questions, or an off-topic refusal — set "action" to null. "reply" must still read as a ' +
-      'normal spoken sentence; never mention the word "action" or this JSON format to the user.',
   ].join(' ');
 }
 
@@ -102,21 +84,6 @@ function isValidBody(body: unknown): body is { messages: ChatTurn[]; language: s
   return Array.isArray(b.messages) && b.messages.every(isChatTurn) && typeof b.language === 'string' && b.language.length > 0;
 }
 
-/** Parses+validates the model's JSON envelope. Throws on any shape mismatch
- * so the caller's existing catch-and-fallback path handles it uniformly —
- * a malformed structured response is treated exactly like a network failure. */
-function parseModelOutput(raw: string): { reply: string; action: Action } {
-  const parsed: unknown = JSON.parse(raw);
-  if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
-  const p = parsed as Record<string, unknown>;
-  if (typeof p.reply !== 'string' || !p.reply.trim()) throw new Error('missing reply');
-  const action = p.action === null || p.action === undefined ? null : p.action;
-  if (action !== null && !VALID_ACTIONS.has(action as string)) {
-    throw new Error(`invalid action: ${String(action)}`);
-  }
-  return { reply: p.reply.trim().slice(0, MAX_REPLY_CHARS), action: action as Action };
-}
-
 export async function POST(req: NextRequest) {
   let body: unknown;
   try {
@@ -138,7 +105,7 @@ export async function POST(req: NextRequest) {
   const apiKey = getGroqApiKey();
   if (!apiKey) {
     console.warn('[chat] no GROQ_API_KEY set — serving fallback reply');
-    return NextResponse.json({ reply: fallbackReply(language), action: null, source: 'fallback' });
+    return NextResponse.json({ reply: fallbackReply(language), source: 'fallback' });
   }
 
   const recentHistory = messages.slice(-MAX_HISTORY_TURNS);
@@ -146,20 +113,19 @@ export async function POST(req: NextRequest) {
     { role: 'system', content: buildSystemPrompt(language, prices) },
     ...recentHistory.map((m): GroqMessage => ({
       role: m.sender === 'user' ? 'user' : 'assistant',
-      // History replays as plain sentences the assistant actually said —
-      // never the JSON envelope, which is a wire format for this turn only.
       content: m.text,
     })),
   ];
 
   try {
-    const raw = await callGroq(apiKey, groqMessages, 260);
-    const { reply, action } = parseModelOutput(raw);
-    return NextResponse.json({ reply, action, source: 'groq', pricesConsidered: prices.length });
+    const raw = await callGroq(apiKey, groqMessages, 220, 'text');
+    const reply = raw.trim().slice(0, MAX_REPLY_CHARS);
+    if (!reply) throw new Error('empty reply');
+    return NextResponse.json({ reply, source: 'groq', pricesConsidered: prices.length });
   } catch (err) {
     console.warn(
       `[chat] Groq call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback reply`,
     );
-    return NextResponse.json({ reply: fallbackReply(language), action: null, source: 'fallback' });
+    return NextResponse.json({ reply: fallbackReply(language), source: 'fallback' });
   }
 }
