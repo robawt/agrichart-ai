@@ -169,13 +169,64 @@ const CROPS: Array<{
   icon: string;
   query: string;
   names: Record<UiLanguage, string>;
+  /** Extra spoken forms (romanized Hindi, English synonyms) for transcript matching. */
+  aliases?: string[];
 }> = [
-  { key: 'tomato', icon: '🍅', query: 'Tomato', names: { en: 'Tomato', hi: 'टमाटर', te: 'టమోటా', ta: 'தக்காளி' } },
-  { key: 'onion', icon: '🧅', query: 'Onion', names: { en: 'Onion', hi: 'प्याज़', te: 'ఉల్లిపాయ', ta: 'வெங்காயம்' } },
-  { key: 'potato', icon: '🥔', query: 'Potato', names: { en: 'Potato', hi: 'आलू', te: 'బంగాళాదుంప', ta: 'உருளைக்கிழங்கு' } },
-  { key: 'paddy', icon: '🌾', query: 'Paddy (Rice)', names: { en: 'Paddy', hi: 'धान', te: 'వరి', ta: 'நெல்' } },
-  { key: 'cotton', icon: '🌸', query: 'Cotton', names: { en: 'Cotton', hi: 'कपास', te: 'పత్తి', ta: 'பருத்தி' } },
+  {
+    key: 'tomato',
+    icon: '🍅',
+    query: 'Tomato',
+    names: { en: 'Tomato', hi: 'टमाटर', te: 'టమోటా', ta: 'தக்காளி' },
+    aliases: ['tamatar'],
+  },
+  {
+    key: 'onion',
+    icon: '🧅',
+    query: 'Onion',
+    names: { en: 'Onion', hi: 'प्याज़', te: 'ఉల్లిపాయ', ta: 'வெங்காயம்' },
+    aliases: ['pyaz', 'pyaaz'],
+  },
+  {
+    key: 'potato',
+    icon: '🥔',
+    query: 'Potato',
+    names: { en: 'Potato', hi: 'आलू', te: 'బంగాళాదుంప', ta: 'உருளைக்கிழங்கு' },
+    aliases: ['aloo', 'alu'],
+  },
+  {
+    key: 'paddy',
+    icon: '🌾',
+    query: 'Paddy (Rice)',
+    names: { en: 'Paddy', hi: 'धान', te: 'వరి', ta: 'நெல்' },
+    aliases: ['rice', 'dhan', 'chawal'],
+  },
+  {
+    key: 'cotton',
+    icon: '🌸',
+    query: 'Cotton',
+    names: { en: 'Cotton', hi: 'कपास', te: 'పత్తి', ta: 'பருத்தி' },
+    aliases: ['kapas'],
+  },
 ];
+
+/**
+ * Best-effort crop detection from a free-form voice transcript. Checks the
+ * English query, every localized name, and a short list of common spoken
+ * aliases (romanized Hindi is frequent even in non-Hindi UI/voice modes).
+ * Plain substring matching — good enough for "टमाटर का भाव क्या है" /
+ * "tomato price" style utterances, which is all this needs to handle.
+ */
+function detectCropFromText(text: string): string | null {
+  const normalized = text.trim().toLowerCase();
+  if (!normalized) return null;
+  for (const crop of CROPS) {
+    const candidates = [crop.query, ...Object.values(crop.names), ...(crop.aliases ?? [])];
+    if (candidates.some((candidate) => normalized.includes(candidate.toLowerCase()))) {
+      return crop.key;
+    }
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Advisory traffic light
@@ -322,12 +373,15 @@ export default function HomePage() {
   }, [advancedMode, predictions, fetchPredictions]);
 
   // ---- Auto-send voice transcript -----------------------------------------
+  // Detects which crop was named in the transcript so the same button that
+  // lights up on a tap also lights up when the farmer just asks by voice —
+  // one consistent "this is what we heard" signal either way.
   useEffect(() => {
     if (isListening) return;
     const said = transcript.trim();
     if (said && sentTranscriptRef.current !== said) {
       sentTranscriptRef.current = said;
-      void fetchAdvisory(said, null);
+      void fetchAdvisory(said, detectCropFromText(said));
     }
   }, [isListening, transcript, fetchAdvisory]);
 
