@@ -275,15 +275,34 @@ a:focus-visible {
   color: var(--vermilion);
 }
 
-.transcript {
-  min-height: 32px;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--ink);
-  opacity: 0.75;
+.transcript-block {
+  width: 100%;
+  max-width: 320px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.transcript.has-text {
+.transcript-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+}
+
+.transcript-text {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0.6;
+}
+
+.transcript-text.has-text {
   opacity: 1;
 }
 

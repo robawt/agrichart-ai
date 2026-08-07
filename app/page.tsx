@@ -53,6 +53,7 @@ const STRINGS: Record<
     bestMandi: string;
     priceGap: string;
     noVoice: string;
+    youSaid: string;
     retry: string;
     advanced: string;
     simple: string;
@@ -77,6 +78,7 @@ const STRINGS: Record<
     bestMandi: 'Best mandi',
     priceGap: 'Extra you earn',
     noVoice: 'Voice not supported — tap a crop below.',
+    youSaid: 'You said',
     retry: 'Something went wrong. Please try again.',
     advanced: 'Advanced',
     simple: 'Simple',
@@ -100,6 +102,7 @@ const STRINGS: Record<
     bestMandi: 'सबसे अच्छी मंडी',
     priceGap: 'ज़्यादा कमाई',
     noVoice: 'आवाज़ नहीं — नीचे फसल दबाएँ।',
+    youSaid: 'आपने कहा',
     retry: 'कुछ गड़बड़ हुई। फिर कोशिश करें।',
     advanced: 'विस्तृत',
     simple: 'सादा',
@@ -123,6 +126,7 @@ const STRINGS: Record<
     bestMandi: 'ఉత్తమ మార్కెట్',
     priceGap: 'అదనపు లాభం',
     noVoice: 'వాయిస్ పనిచేయదు — కింద పంట నొక్కండి.',
+    youSaid: 'మీరు చెప్పింది',
     retry: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.',
     advanced: 'అడ్వాంస్డ్',
     simple: 'సింపిల్',
@@ -146,6 +150,7 @@ const STRINGS: Record<
     bestMandi: 'சிறந்த சந்தை',
     priceGap: 'கூடுதல் வருமானம்',
     noVoice: 'குரல் இல்லை — கீழே பயிரை தட்டுங்கள்.',
+    youSaid: 'நீங்கள் சொன்னது',
     retry: 'ஏதோ தவறு. மீண்டும் முயற்சிக்கவும்.',
     advanced: 'மேம்பட்ட',
     simple: 'இருந்த',
@@ -467,9 +472,14 @@ export default function HomePage() {
             {!supported ? t.noVoice : isListening ? t.listening : t.tapToSpeak}
           </div>
 
-          <div aria-live="polite" className={`transcript${transcript ? ' has-text' : ''}`}>
-            {transcript || (supported ? t.askAbout : '')}
-          </div>
+          {/* Echo back what was heard so the farmer can confirm it before
+              the advisory arrives — live while listening, held afterward. */}
+          {(isListening || transcript) && (
+            <div aria-live="polite" className="transcript-block">
+              <div className="transcript-label">{t.youSaid}</div>
+              <div className={`transcript-text${transcript ? ' has-text' : ''}`}>{transcript || '…'}</div>
+            </div>
+          )}
         </section>
 
         {/* Crop quick-check grid */}
