@@ -17,7 +17,7 @@ language (Hindi, Telugu, Tamil, English).
 - Next.js 16 (App Router, Turbopack) — API routes only so far, no pages yet
 - Python 3.11/3.12 scraper, run via `uv run --with requests` (PEP 668 host —
   never `pip install` globally; `uv` is installed)
-- Google Gemini 1.5 Flash via `@google/genai` for structured advisories
+- Groq (`openai/gpt-oss-120b`) via a thin OpenAI-compatible fetch client for structured advisories
 
 ## Layout
 
@@ -32,7 +32,7 @@ language (Hindi, Telugu, Tamil, English).
   NEVER rejects. Filters are title-cased before querying.
 - `scripts/scrape_prices.py` — data.gov.in (Agmarknet) fetch → upsert into
   dev.db → atomic dump of fallback JSON. Degrades gracefully at every stage.
-- `app/api/advisory/route.ts` — POST { query, location?, language } → Gemini
+- `app/api/advisory/route.ts` — POST { query, location?, language } → Groq
   structured output (responseSchema) → advisory JSON; static language-aware
   fallback on any failure. 400 only for malformed bodies.
 - `data/mandi_prices_fallback.json` — generated artifact (committed; its
@@ -55,7 +55,7 @@ npx tsc --noEmit                                  # type-check (project-wide ONL
 ## Environment variables
 
 - `DATABASE_URL` — `file:./dev.db` (in .env, gitignored)
-- `GEMINI_API_KEY` / `GOOGLE_API_KEY` — Gemini; route serves fallback without it
+- `GROQ_API_KEY` — Groq; route serves fallback without it
 - `DATA_GOV_IN_API_KEY` — data.gov.in key (free registration). The documented
   public sample key now returns 403, and api.data.gov.in often read-times-out —
   the scraper is designed to degrade to a DB-sourced fallback dump.
@@ -107,7 +107,7 @@ npx tsc --noEmit                                  # type-check (project-wide ONL
 - NOT yet pushed to GitHub: repo `robawt/agrichart-ai` exists (public, empty);
   push blocked on auth (fine-grained PAT lacks Contents:write; gh device login
   was never completed).
-- Gemini path untested end-to-end (no valid GEMINI_API_KEY on this machine);
+- Groq path untested end-to-end (no valid GROQ_API_KEY on this machine);
   fallback path fully tested incl. invalid-key handling.
 - Live Agmarknet fetch untested (no DATA_GOV_IN_API_KEY); degrade path tested.
 - Non-blocking reviewer suggestions backlog: tests for route 400/timeout

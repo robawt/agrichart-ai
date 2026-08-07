@@ -1,7 +1,7 @@
 # AgriChart AI
 
 Voice-first mandi (agricultural market) price intelligence for smallholder
-Indian farmers, powered by **DeepSeek AI**. A farmer walks into an APMC yard,
+Indian farmers, powered by **Groq AI**. A farmer walks into an APMC yard,
 scans a QR code, taps one giant microphone button, asks
 "टमाटर का भाव क्या है?" — and gets a big traffic-light answer
 (SELL / HOLD / OTHER MANDI) spoken back in their own language. No typing, no
@@ -9,7 +9,7 @@ reading required.
 
 Languages: **Hindi, Telugu, Tamil, English** (voice + UI).
 
-**Hackathon twist:** flip into **Advanced Mode** to see DeepSeek-powered
+**Hackathon twist:** flip into **Advanced Mode** to see Groq-powered
 price-rise/downfall predictions for every crop, with confidence bars and
 plain-language reasoning.
 
@@ -27,14 +27,14 @@ plain-language reasoning.
        │                                 │     → Prisma → SQLite      │
        │ Web Speech API                  │     → fallback JSON on any │
        │ (mic in / speech out)           │       failure              │
-       ▼                                 │  2. DeepSeek chat.completions│
+       ▼                                 │  2. Groq chat.completions   │
  hooks/useVoice.ts                       │     structured JSON output │
   ├ startListening('hi-IN')              │  3. Static fallback        │
   └ speak(advice, 'hi-IN')               │     advisory on any failure│
                                          └────────────────────────────┘
 
  Advanced mode:
- app/page.tsx ──▶ POST /api/predictions ──▶ DeepSeek crop forecasts
+ app/page.tsx ──▶ POST /api/predictions ──▶ Groq crop forecasts
 
  Data ingestion (offline/batch):
  scripts/scrape_prices.py ──▶ data.gov.in (Agmarknet) ──▶ upsert into
@@ -47,12 +47,12 @@ plain-language reasoning.
 |---|---|
 | `app/page.tsx` | Main farmer UI: language switcher, giant pulsing mic, live transcript, 1-tap crop grid (Tomato/Onion/Potato/Paddy/Cotton), traffic-light advisory card, Play-audio button, **Advanced Mode** toggle. All touch targets ≥ 64px. |
 | `app/qr/page.tsx` | APMC poster page. Server-renders a QR code for the **URL the page was actually reached on** (host header), so a printed code always points at the right LAN/public address. Bilingual operator + farmer instructions. |
-| `app/layout.tsx` / `app/globals.css` | PWA meta tags, no-pinch-zoom viewport, dark high-contrast base styles, animated gradient orbs, mic pulse rings, badge glow, reduced-motion support. |
-| `public/manifest.json` + `public/icons/` | PWA manifest (`display: standalone`, `theme_color: #166534`, short name `AgriChart`) and generated icons (192/512/maskable/apple-touch). |
+| `app/layout.tsx` / `app/globals.css` | PWA meta tags, no-pinch-zoom viewport, mandi-grounded design system (charcoal/marigold/harvest-green/terracotta), mic listening rings, reduced-motion support. |
+| `public/manifest.json` + `public/icons/` | PWA manifest (`display: standalone`, `theme_color: #171310`, short name `AgriChart`) and wheat-stalk icons (192/512/maskable/apple-touch). |
 | `hooks/useVoice.ts` | Zero-dependency React hook over the Web Speech API. `startListening(languageCode)` for `hi-IN/te-IN/ta-IN/mr-IN/en-IN`; `speak(text, languageCode)` auto-cancels ongoing speech; never throws (permission denials degrade silently). |
-| `app/api/advisory/route.ts` | `POST { query, location?, language }` → DeepSeek `deepseek-chat` structured output `{ recommendedMandi, priceDifference, action, spokenAdvice }`. Always HTTP 200; language-aware static fallback on any failure (no key, timeout, bad payload). |
-| `app/api/predictions/route.ts` | `POST { language, location? }` → DeepSeek structured output with a `predictions` array (Tomato/Onion/Potato/Paddy/Cotton). Each item has `trend`, `confidence`, `predictedPriceRange`, `reasoning`, `action`. Always HTTP 200 with fallback data. |
-| `lib/deepseek.ts` | Thin OpenAI-compatible client for DeepSeek (`https://api.deepseek.com/chat/completions`), shared by both routes. |
+| `app/api/advisory/route.ts` | `POST { query, location?, language }` → Groq `openai/gpt-oss-120b` structured output `{ recommendedMandi, priceDifference, action, spokenAdvice }`. Always HTTP 200; language-aware static fallback on any failure (no key, timeout, bad payload). |
+| `app/api/predictions/route.ts` | `POST { language, location? }` → Groq structured output with a `predictions` array (Tomato/Onion/Potato/Paddy/Cotton). Each item has `trend`, `confidence`, `predictedPriceRange`, `reasoning`, `action`. Always HTTP 200 with fallback data. |
+| `lib/groq.ts` | Thin OpenAI-compatible client for Groq (`https://api.groq.com/openai/v1/chat/completions`, model `openai/gpt-oss-120b`), shared by both routes. |
 | `lib/marketData.ts` | `getLatestMarketPrices(commodity?, district?)`. Prisma-first, serves `data/mandi_prices_fallback.json` on throw or empty result. Never rejects. |
 | `scripts/scrape_prices.py` | Fetches Agmarknet prices via data.gov.in, upserts into SQLite, atomically rewrites the fallback JSON. Degrades gracefully at every stage. |
 | `prisma/schema.prisma` / `prisma/seed.ts` | Mandi, Commodity, DailyPrice models. Seed: 5 commodities × 4 mandis × 7 days = 140 rows, idempotent. |
@@ -77,7 +77,7 @@ plain-language reasoning.
 - Node 22+ and npm
 - `uv` (for the Python scraper — never `pip install` globally on this host)
 - Optional API keys (the app runs without them, in fallback mode):
-  - `DEEPSEEK_API_KEY` — live AI advisories and predictions
+  - `GROQ_API_KEY` — live AI advisories and predictions
   - `DATA_GOV_IN_API_KEY` — live Agmarknet fetches (without it: seed/fallback data)
 
 ### Setup
@@ -141,7 +141,7 @@ curl -X POST http://localhost:3100/api/predictions \
      `package.json` will run `prisma generate` automatically.
 3. **Set environment variables** in the dashboard:
    - `DATABASE_URL` — if you keep SQLite, see note below
-   - `DEEPSEEK_API_KEY`
+   - `GROQ_API_KEY`
 4. **Important — SQLite on serverless:** Vercel/Netlify functions have an
    ephemeral filesystem, so a writable SQLite file does not persist across
    requests. This app is already designed to degrade: when the DB is unreachable
@@ -158,7 +158,7 @@ For a quick hackathon demo, the fallback-JSON path is usually enough.
 - Voice recognition needs a Chromium browser (Chrome/Edge) and, outside
   `localhost`, HTTPS or a LAN context the browser trusts. On unsupported
   browsers the UI degrades to tap-only (crop grid) mode.
-- Without `DEEPSEEK_API_KEY` the advisory is a static "hold your crop" message
+- Without `GROQ_API_KEY` the advisory is a static "hold your crop" message
   and predictions are stable/50% confidence — the full UI flow still works.
 - Pinch-to-zoom is deliberately disabled (`userScalable: false`) for a
   native-app feel; all critical UI is already oversized.

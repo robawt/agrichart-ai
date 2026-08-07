@@ -5,13 +5,13 @@
  *   body: { language: string, location?: string }
  *
  * Returns short-term price trend predictions for the five core crops, powered
- * by DeepSeek structured output. Always HTTP 200; failures degrade to a
+ * by Groq (openai/gpt-oss-120b) structured output. Always HTTP 200; failures degrade to a
  * deterministic fallback prediction set in the requested language.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getLatestMarketPrices } from '../../../lib/marketData';
-import { callDeepSeek, getDeepSeekApiKey } from '../../../lib/deepseek';
+import { callGroq, getGroqApiKey } from '../../../lib/groq';
 
 export const dynamic = 'force-dynamic';
 
@@ -120,10 +120,10 @@ export async function POST(req: NextRequest) {
   // ---- Market data -------------------------------------------------------
   const prices = await getLatestMarketPrices(undefined, location);
 
-  // ---- DeepSeek call -----------------------------------------------------
-  const apiKey = getDeepSeekApiKey();
+  // ---- Groq call -----------------------------------------------------
+  const apiKey = getGroqApiKey();
   if (!apiKey) {
-    console.warn('[predictions] no DEEPSEEK_API_KEY set — serving fallback predictions');
+    console.warn('[predictions] no GROQ_API_KEY set — serving fallback predictions');
     return NextResponse.json({ predictions: fallbackPredictions(language), source: 'fallback' });
   }
 
@@ -140,19 +140,19 @@ export async function POST(req: NextRequest) {
     .join('\n');
 
   try {
-    const text = await callDeepSeek(apiKey, [
+    const text = await callGroq(apiKey, [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: userPrompt },
     ]);
 
     const parsed: unknown = JSON.parse(text);
     if (!isPredictions(parsed)) {
-      throw new Error('DeepSeek response failed schema guard');
+      throw new Error('Groq response failed schema guard');
     }
-    return NextResponse.json({ predictions: parsed.predictions, source: 'deepseek', pricesConsidered: prices.length });
+    return NextResponse.json({ predictions: parsed.predictions, source: 'groq', pricesConsidered: prices.length });
   } catch (err) {
     console.warn(
-      `[predictions] DeepSeek call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback predictions`,
+      `[predictions] Groq call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback predictions`,
     );
     return NextResponse.json({ predictions: fallbackPredictions(language), source: 'fallback' });
   }

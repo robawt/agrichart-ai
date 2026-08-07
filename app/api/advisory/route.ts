@@ -4,15 +4,15 @@
  * POST /api/advisory
  *   body: { query: string, location?: string, language: string }
  *
- * Fetches current mandi prices via the resilient data layer, asks DeepSeek
- * (deepseek-chat) for a structured recommendation, and always returns HTTP 200
+ * Fetches current mandi prices via the resilient data layer, asks Groq
+ * (openai/gpt-oss-120b) for a structured recommendation, and always returns HTTP 200
  * with a valid advisory payload — key/network/model failures degrade to a
  * static fallback advisory in the requested language.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getLatestMarketPrices } from '../../../lib/marketData';
-import { callDeepSeek, getDeepSeekApiKey } from '../../../lib/deepseek';
+import { callGroq, getGroqApiKey } from '../../../lib/groq';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,10 +85,10 @@ export async function POST(req: NextRequest) {
   // ---- Market data (never throws — has its own JSON fallback) ------------
   const prices = await getLatestMarketPrices(undefined, location);
 
-  // ---- DeepSeek structured call ------------------------------------------
-  const apiKey = getDeepSeekApiKey();
+  // ---- Groq structured call ------------------------------------------
+  const apiKey = getGroqApiKey();
   if (!apiKey) {
-    console.warn('[advisory] no DEEPSEEK_API_KEY set — serving fallback advisory');
+    console.warn('[advisory] no GROQ_API_KEY set — serving fallback advisory');
     return NextResponse.json({ ...fallbackAdvisory(language), source: 'fallback' });
   }
 
@@ -106,19 +106,19 @@ export async function POST(req: NextRequest) {
     .join('\n');
 
   try {
-    const text = await callDeepSeek(apiKey, [
+    const text = await callGroq(apiKey, [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: userPrompt },
     ]);
 
     const parsed: unknown = JSON.parse(text);
     if (!isAdvisory(parsed)) {
-      throw new Error('DeepSeek response failed schema guard');
+      throw new Error('Groq response failed schema guard');
     }
-    return NextResponse.json({ ...parsed, source: 'deepseek', pricesConsidered: prices.length });
+    return NextResponse.json({ ...parsed, source: 'groq', pricesConsidered: prices.length });
   } catch (err) {
     console.warn(
-      `[advisory] DeepSeek call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback advisory`,
+      `[advisory] Groq call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback advisory`,
     );
     return NextResponse.json({ ...fallbackAdvisory(language), source: 'fallback' });
   }

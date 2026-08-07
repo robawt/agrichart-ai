@@ -89,7 +89,7 @@ const STRINGS: Record<
     confidence: 'Confidence',
     predictedRange: 'Expected price',
     why: 'Why',
-    poweredBy: 'Powered by DeepSeek AI',
+    poweredBy: 'Powered by Groq AI',
   },
   hi: {
     tapToSpeak: 'दबाएँ और बोलें',
@@ -113,7 +113,7 @@ const STRINGS: Record<
     confidence: 'विश्वास',
     predictedRange: 'अनुमानित दाम',
     why: 'क्यों',
-    poweredBy: 'DeepSeek AI से संचालित',
+    poweredBy: 'Groq AI से संचालित',
   },
   te: {
     tapToSpeak: 'నొక్కి మాట్లాడండి',
@@ -137,7 +137,7 @@ const STRINGS: Record<
     confidence: 'నమ్మకం',
     predictedRange: 'అనుమానిత ధర',
     why: 'ఎందుకు',
-    poweredBy: 'DeepSeek AI ద్వారా నడిపే అవకాశం',
+    poweredBy: 'Groq AI ద్వారా నడిపే అవకాశం',
   },
   ta: {
     tapToSpeak: 'தட்டி பேசுங்கள்',
@@ -161,7 +161,7 @@ const STRINGS: Record<
     confidence: 'ஹேர்வை',
     predictedRange: 'கணிக்கை விலை',
     why: 'என்ன',
-    poweredBy: 'DeepSeek AI மூலம் செயல்படுகிறது',
+    poweredBy: 'Groq AI மூலம் செயல்படுகிறது',
   },
 };
 
