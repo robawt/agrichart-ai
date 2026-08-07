@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriChart AI — How It Works</title>
+<style>
+  :root {
+    --paper: #f7f2e6;
+    --ink: #211a10;
+    --muted: #6e6249;
+    --marigold: #a8701c;
+    --harvest: #45703a;
+    --vermilion: #99401f;
+    --rule: #ddceac;
+    --code-bg: #1b1610;
+    --code-ink: #f1e9d6;
+    --code-muted: #9d8f70;
+    --sidebar-w: 280px;
+    --content-w: 740px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.65;
+    font-size: 16.5px;
+  }
+
+  .layout {
+    display: flex;
+    max-width: calc(var(--sidebar-w) + var(--content-w) + 64px);
+    margin: 0 auto;
+    align-items: flex-start;
+    gap: 40px;
+    padding: 48px 24px 96px;
+  }
+
+  /* -------------------- Sidebar / table of contents -------------------- */
+
+  .sidebar {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    position: sticky;
+    top: 32px;
+  }
+
+  .sidebar-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--vermilion);
+    margin-bottom: 10px;
+  }
+
+  .sidebar-title {
+    font-family: Georgia, "Times New Roman", ui-serif, serif;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .sidebar-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 22px;
+  }
+
+  .sidebar nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .sidebar nav li { border-bottom: 1px solid var(--rule); }
+
+  .sidebar nav a {
+    display: block;
+    padding: 9px 2px;
+    font-size: 13.5px;
+    color: var(--ink);
+    text-decoration: none;
+    opacity: 0.8;
+  }
+
+  .sidebar nav a:hover { color: var(--marigold); opacity: 1; }
+
+  /* -------------------------- Main content -------------------------- */
+
+  .content { max-width: var(--content-w); min-width: 0; }
+
+  .content > *:first-child { margin-top: 0; }
+
+  h1 {
+    font-family: Georgia, "Times New Roman", ui-serif, serif;
+    font-size: 34px;
+    line-height: 1.2;
+    margin: 0 0 14px;
+    color: var(--ink);
+    border-bottom: 3px solid var(--marigold);
+    padding-bottom: 16px;
+  }
+
+  h1 + p em {
+    color: var(--muted);
+    font-size: 16px;
+  }
+
+  h2 {
+    font-family: Georgia, "Times New Roman", ui-serif, serif;
+    font-size: 24px;
+    color: var(--marigold);
+    margin: 46px 0 14px;
+    padding-top: 4px;
+    scroll-margin-top: 24px;
+  }
+
+  h3 {
+    font-size: 17px;
+    color: var(--ink);
+    margin: 26px 0 8px;
+  }
+
+  p { margin: 0 0 14px; }
+
+  strong { color: var(--ink); font-weight: 700; }
+
+  em { color: var(--muted); }
+
+  hr {
+    border: none;
+    border-top: 1px solid var(--rule);
+    margin: 34px 0;
+  }
+
+  a { color: var(--harvest); text-decoration-color: var(--rule); }
+
+  ul, ol { margin: 0 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+
+  blockquote {
+    margin: 16px 0;
+    padding: 4px 18px;
+    border-left: 3px solid var(--harvest);
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  code {
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    font-size: 0.87em;
+    background: var(--rule);
+    color: var(--ink);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+  }
+
+  pre {
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 16px 18px;
+    border-radius: 10px;
+    overflow-x: auto;
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  pre code {
+    background: none;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 20px;
+    font-size: 14.5px;
+  }
+
+  th, td {
+    border: 1px solid var(--rule);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background: #efe4c4;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  tr:nth-child(even) td { background: #fbf8ef; }
+
+  td code, th code { white-space: nowrap; }
+
+  /* Devanagari/Telugu/Tamil text needs system font fallback, not the serif
+     display face, or glyphs render inconsistently across platforms. */
+  h1, h2, h3 { font-feature-settings: normal; }
+
+  /* -------------------------------- Print -------------------------------- */
+  @media print {
+    .sidebar { display: none; }
+    .layout { display: block; padding: 0; max-width: 100%; }
+    .content { max-width: 100%; }
+    body { background: #fff; font-size: 12pt; }
+    pre {
+      background: #fff;
+      color: #111;
+      border: 1px solid #999;
+    }
+    code { background: #eee; color: #111; }
+    h2 { break-after: avoid; }
+    pre, table { break-inside: avoid; }
+    a { color: var(--ink); text-decoration: underline; }
+  }
+
+  @media (max-width: 980px) {
+    .layout { flex-direction: column; padding: 28px 20px 64px; gap: 24px; }
+    .sidebar { position: static; width: 100%; }
+    .sidebar nav ul { display: none; }
+    .content { max-width: 100%; }
+  }
+
+  @media (max-width: 560px) {
+    h1 { font-size: 26px; }
+    h2 { font-size: 20px; }
+    pre { font-size: 12px; padding: 12px 14px; }
+    table { font-size: 13px; }
+    th, td { padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-kicker">Internal Reference</div>
+      <div class="sidebar-title">AgriChart AI</div>
+      <div class="sidebar-sub">Architecture &amp; judge Q&amp;A</div>
+      <nav aria-label="Table of contents">
+        <ul>
+            <li><a href="#1-the-one-sentence-pitch">The one-sentence pitch</a></li>
+            <li><a href="#2-the-problem-this-solves">The problem this solves</a></li>
+            <li><a href="#3-the-30-second-architecture-tour">The 30-second architecture tour</a></li>
+            <li><a href="#4-walking-through-one-real-request-end-to-end">Walking through one real request, end to end</a></li>
+            <li><a href="#5-the-two-other-flows-briefly">The two other flows (briefly)</a></li>
+            <li><a href="#6-the-fallback-design-the-part-most-worth-understanding-deeply">The fallback design — the part most worth understanding deeply</a></li>
+            <li><a href="#7-the-ai-layer-what-the-llm-actually-does">The AI layer: what the LLM actually does</a></li>
+            <li><a href="#8-the-data-layer">The data layer</a></li>
+            <li><a href="#9-the-two-nextjs-routes-at-a-glance">The two Next.js routes at a glance</a></li>
+            <li><a href="#10-frontend-structure-and-design-decisions">Frontend structure and design decisions</a></li>
+            <li><a href="#11-likely-judge-questions-answered">Likely judge questions, answered</a></li>
+            <li><a href="#12-honest-limitations-have-these-ready-judges-respect-this-more-than-a-claim-of-perfection">Honest limitations (have these ready — judges respect this more than a claim of perfection)</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <main class="content">
+<h1 id="agrichart-ai-how-it-works">AgriChart AI — How It Works</h1>
+<p><em>A reference for explaining the project to a hackathon judge — the whole
+system, why it&#39;s built this way, and how to answer hard questions about it.</em></p>
+<hr>
+<h2 id="1-the-one-sentence-pitch">1. The one-sentence pitch</h2>
+<p>A farmer walks up to a screen at the market gate, taps one giant microphone
+button, asks &quot;टमाटर का भाव क्या है?&quot; (what&#39;s the tomato price?) in their own
+language, and gets a spoken, traffic-light answer — <strong>sell now / hold /
+take it to another mandi</strong> — with zero typing and zero reading required.</p>
+<h2 id="2-the-problem-this-solves">2. The problem this solves</h2>
+<p>Smallholder Indian farmers selling at a local mandi (market) often don&#39;t
+know that a nearby mandi is paying more for the same crop that day. They&#39;re
+frequently not comfortable with English or with typing on a smartphone. So
+the design constraint that shaped <em>every</em> decision below was:</p>
+<blockquote>
+<p><strong>The interface has to work for someone who can&#39;t read and can&#39;t type,
+using a browser and a phone they can&#39;t install anything special on.</strong></p>
+</blockquote>
+<p>That single constraint explains the voice-first UI, the giant touch targets,
+the traffic-light color coding (instead of numbers), and the QR-code
+onboarding (instead of an app-store install).</p>
+<hr>
+<h2 id="3-the-30-second-architecture-tour">3. The 30-second architecture tour</h2>
+<pre><code>┌─────────────────────────────┐        ┌───────────────────────────────┐
+│   Browser (farmer&#39;s phone)  │        │      Server (Next.js 16)      │
+│                              │        │                                │
+│  app/page.tsx  ── voice in ─▶│  POST  │ app/api/advisory/route.ts     │
+│  (React, client component)  │───────▶│   ├─ lib/marketData.ts        │
+│                              │        │   │   (Prisma → SQLite,      │
+│  hooks/useVoice.ts           │        │   │    or JSON fallback)     │
+│   Web Speech API wrapper     │        │   └─ lib/groq.ts             │
+│                              │◀───────│       (Groq LLM call)         │
+│  Traffic-light result card   │  JSON  │                                │
+└─────────────────────────────┘        └───────────────────────────────┘
+</code></pre>
+<p>Everything is one Next.js 16 app (App Router). There&#39;s no separate backend
+service — &quot;server&quot; here just means the API route handlers that run inside
+the same Next.js process, whether that&#39;s <code>next dev</code> locally or a serverless
+function on Vercel.</p>
+<p><strong>The three layers, and why each exists:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>What it is</th>
+<th>Why it&#39;s shaped this way</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>UI</strong></td>
+<td><code>app/page.tsx</code> + <code>hooks/useVoice.ts</code> + <code>app/globals.css</code></td>
+<td>Voice-first, one screen, no navigation — because the user can&#39;t read menus</td>
+</tr>
+<tr>
+<td><strong>Reasoning</strong></td>
+<td><code>app/api/advisory/route.ts</code>, <code>app/api/predictions/route.ts</code>, <code>lib/groq.ts</code></td>
+<td>Turns &quot;raw prices + a question&quot; into a plain-language recommendation</td>
+</tr>
+<tr>
+<td><strong>Data</strong></td>
+<td><code>lib/marketData.ts</code>, <code>prisma/schema.prisma</code>, <code>data/mandi_prices_fallback.json</code></td>
+<td>Gets today&#39;s prices — from a real database if there is one, from a snapshot file if there isn&#39;t</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="4-walking-through-one-real-request-end-to-end">4. Walking through one real request, end to end</h2>
+<p>This is the section to actually rehearse — if a judge asks &quot;walk me through
+what happens when I tap the mic,&quot; this is the answer.</p>
+<p><strong>Step 1 — Farmer taps the mic and speaks.</strong>
+<code>hooks/useVoice.ts</code> wraps the browser&#39;s built-in <code>SpeechRecognition</code> API
+(no external speech service, no API cost, works offline-to-the-network-edge
+since it&#39;s the phone&#39;s own OS doing the recognition on most Android
+browsers). It&#39;s a hook, not a component, so any part of the UI can start
+listening without owning the microphone logic itself:</p>
+<pre><code class="language-ts">recognition.onresult = (event) =&gt; {
+  let text = &#39;&#39;;
+  for (let i = 0; i &lt; event.results.length; i += 1) {
+    text += event.results[i][0].transcript;
+  }
+  setTranscript(text);          // updates live, word by word
+};
+recognition.onend = () =&gt; setIsListening(false);
+</code></pre>
+<p><strong>Step 2 — The UI shows what it heard, live.</strong>
+As <code>transcript</code> updates, <code>app/page.tsx</code> renders it immediately under the mic
+in a &quot;You said…&quot; box — this exists specifically so the farmer can catch a
+misheard word <em>before</em> waiting for an answer, rather than trusting a black
+box.</p>
+<p><strong>Step 3 — Recognition ends, the UI decides what to send.</strong>
+A <code>useEffect</code> watches for <code>isListening</code> flipping back to <code>false</code> with a
+non-empty transcript, and does two things with it:</p>
+<pre><code class="language-ts">useEffect(() =&gt; {
+  if (isListening) return;
+  const said = transcript.trim();
+  if (said &amp;&amp; sentTranscriptRef.current !== said) {
+    sentTranscriptRef.current = said;
+    void fetchAdvisory(said, detectCropFromText(said));
+  }
+}, [isListening, transcript, fetchAdvisory]);
+</code></pre>
+<p><code>detectCropFromText</code> does simple substring matching against each crop&#39;s
+name in all four languages plus a few romanized-Hindi aliases (<code>aloo</code>,
+<code>pyaz</code>, <code>rice</code>…). Its only job is cosmetic: highlighting the matching card
+in the crop grid below, so tapping a crop and <em>saying</em> a crop produce the
+same visual feedback. It is <strong>not</strong> what the AI uses to reason about price —
+that&#39;s the LLM&#39;s job, from the raw sentence.</p>
+<p><strong>Step 4 — The request hits the API route.</strong>
+<code>fetchAdvisory</code> POSTs to <code>/api/advisory</code> with <code>{ query, language }</code>. The
+route handler:</p>
+<ol>
+<li>Validates the body (400 if <code>query</code>/<code>language</code> are missing — the one
+place in this app that <em>isn&#39;t</em> forgiving, because a malformed request is
+a client bug, not a &quot;farmer&#39;s mic had a bad day&quot; situation).</li>
+<li>Calls <code>getLatestMarketPrices()</code> to get today&#39;s prices — this call is
+guaranteed to succeed with <em>some</em> array, explained in §6.</li>
+<li>If a Groq key is configured, sends the prices + question to the LLM and
+asks for structured JSON back.</li>
+<li>Validates that JSON against a strict shape guard before trusting it.</li>
+<li>Returns <strong>HTTP 200 no matter what</strong> — even total failure returns a
+canned, still-useful fallback answer, never an error page.</li>
+</ol>
+<p><strong>Step 5 — The answer renders.</strong>
+The traffic-light card (<code>.ticket</code> in the CSS) shows the verdict as a
+rotated ink-stamp (&quot;SELL NOW&quot; / &quot;HOLD&quot; / &quot;OTHER MANDI&quot;), colored
+green/amber/red, plus a &quot;Play advice&quot; button that routes the same text
+through <code>useVoice().speak()</code> — text-to-speech, so a non-reading farmer gets
+the answer read aloud in their language.</p>
+<hr>
+<h2 id="5-the-two-other-flows-briefly">5. The two other flows (briefly)</h2>
+<p><strong>Tap-a-crop shortcut.</strong> Same <code>fetchAdvisory</code> call, just triggered by a
+button tap with a canned query like <code>&quot;Tomato mandi price today&quot;</code> instead of
+a transcript. This exists because voice recognition isn&#39;t perfect in a
+noisy market yard — tapping is the guaranteed-to-work fallback input method.</p>
+<p><strong>Advanced Mode.</strong> A toggle that calls <code>/api/predictions</code> once, which asks
+the LLM for a 5-crop forecast (<code>RISING</code>/<code>FALLING</code>/<code>STABLE</code> + confidence +
+plain-language reasoning) in one shot, rendered as a grid of cards. Built
+as a second route rather than folded into <code>/api/advisory</code> because it has a
+genuinely different shape (batch of 5 crops vs. one specific question) and
+a different fallback dataset — keeping them separate keeps each route&#39;s
+fallback logic simple enough to read in one screen.</p>
+<hr>
+<h2 id="6-the-fallback-design-the-part-most-worth-understanding-deeply">6. The fallback design — the part most worth understanding deeply</h2>
+<p>This is the single idea a judge is most likely to probe, because it&#39;s the
+difference between a demo that&#39;s one flaky wifi connection away from
+looking broken, and one that visibly keeps working.</p>
+<p><strong>The rule, stated once:</strong> <em>every</em> function that can fail — the database
+query, the LLM call, the file read — degrades to something simpler instead
+of throwing. Failures are caught at the lowest possible layer, and the
+layer above never has to know whether it got real data or a fallback.</p>
+<pre><code>getLatestMarketPrices()
+   │
+   ├─ 1. Try Prisma → SQLite.
+   │     Fails or returns 0 rows?
+   ▼
+   ├─ 2. Try the committed JSON snapshot (data/mandi_prices_fallback.json).
+   │     Fails to parse/read?
+   ▼
+   └─ 3. Return [] (empty array — never throws, never returns undefined).
+</code></pre>
+<p>Same shape one level up, in the advisory route:</p>
+<pre><code>POST /api/advisory
+   │
+   ├─ No GROQ_API_KEY configured?
+   │     → return a static, still-in-the-right-language fallback answer.
+   ▼
+   ├─ Groq call throws, times out, or returns malformed JSON?
+   │     → same static fallback.
+   ▼
+   └─ Otherwise → real AI answer, tagged &quot;source&quot;: &quot;groq&quot;.
+</code></pre>
+<p><strong>Why this matters for a demo specifically:</strong> if the wifi at the judging
+venue is bad, or a Groq key isn&#39;t set up in time, or the SQLite file wasn&#39;t
+seeded — the app doesn&#39;t show an error. It shows a slightly generic but
+completely coherent &quot;hold your crop&quot; message, spoken in the right language,
+with the right UI. A judge testing edge cases (killing your wifi, removing
+your API key) sees graceful behavior instead of a crash — that&#39;s a
+deliberate, demonstrable design choice, not an accident.</p>
+<p><strong>The bug this almost hid (worth knowing if asked &quot;what was hard&quot;):</strong>
+<code>new PrismaClient()</code> throws <em>synchronously</em>, at import time, if the Prisma
+query engine wasn&#39;t generated on that machine — and that throw happens
+<em>outside</em> any function body, so no try/catch inside <code>getLatestMarketPrices</code>
+could ever catch it. It would silently defeat this entire fallback chain.
+The fix was constructing the client defensively at module load:</p>
+<pre><code class="language-ts">function createPrismaClient(): PrismaClient | null {
+  try {
+    return new PrismaClient();
+  } catch (err) {
+    console.error(`PrismaClient failed to initialize (...) — using fallback JSON.`);
+    return null;
+  }
+}
+const prisma = createPrismaClient();   // null, not a throw, on failure
+</code></pre>
+<p>Every function below just checks <code>if (!prisma) throw new Error(...)</code>, which
+<em>is</em> inside a function body — so it&#39;s caught by the normal fallback path
+like any other query failure. This is a good example to have ready if asked
+&quot;what&#39;s a bug you found and how did you think about fixing it&quot; — it&#39;s not
+about the specific bug, it&#39;s about <em>where</em> a guard has to live to actually
+work.</p>
+<hr>
+<h2 id="7-the-ai-layer-what-the-llm-actually-does">7. The AI layer: what the LLM actually does</h2>
+<p><code>lib/groq.ts</code> is a ~70-line fetch wrapper around Groq&#39;s OpenAI-compatible
+endpoint. There&#39;s no SDK dependency — it&#39;s a plain <code>fetch</code> call, which keeps
+the surface area small enough to fully understand and fully control.</p>
+<pre><code class="language-ts">const res = await fetch(GROQ_URL, {
+  method: &#39;POST&#39;,
+  headers: { Authorization: `Bearer ${apiKey}`, &#39;Content-Type&#39;: &#39;application/json&#39; },
+  body: JSON.stringify({
+    model: &#39;openai/gpt-oss-120b&#39;,
+    messages,
+    response_format: { type: &#39;json_object&#39; },   // forces valid JSON back
+    reasoning_effort: &#39;low&#39;,                     // this is formatting, not deep reasoning
+    reasoning_format: &#39;hidden&#39;,                  // keep chain-of-thought out of the answer
+    max_completion_tokens: maxTokens,
+    temperature: 0.4,
+  }),
+  signal: AbortSignal.timeout(15_000),            // never hang the request forever
+});
+</code></pre>
+<p><strong>What the LLM is asked to do, concretely:</strong> given today&#39;s mandi prices (a
+JSON array pulled straight from <code>getLatestMarketPrices</code>) and the farmer&#39;s
+question, produce exactly this shape:</p>
+<pre><code class="language-json">{
+  &quot;recommendedMandi&quot;: &quot;Kurnool&quot;,
+  &quot;priceDifference&quot;: &quot;180&quot;,
+  &quot;action&quot;: &quot;SELL_NOW&quot;,
+  &quot;spokenAdvice&quot;: &quot;कुर्नूल मंडी में टमाटर का भाव ज़्यादा है। वहीं बेचें।&quot;
+}
+</code></pre>
+<p>The system prompt pins the schema, the allowed <code>action</code> values
+(<code>SELL_NOW</code>/<code>HOLD</code>/<code>TRANSPORT</code>), a word limit on <code>spokenAdvice</code> (so
+text-to-speech doesn&#39;t ramble), and instructs the model to write that field
+<em>directly</em> in the requested language rather than in English-then-translated
+— asking an LLM to write natively in Hindi/Telugu/Tamil gets more natural
+phrasing than a translation pass would.</p>
+<p><strong>Why validate the JSON again in code</strong>, even though <code>response_format: json_object</code> already guarantees <em>valid</em> JSON: valid JSON can still have the
+wrong shape (a missing field, an <code>action</code> value outside the three allowed
+ones). <code>isAdvisory()</code> is a small runtime type guard that checks every field
+before the response is trusted — if it fails, that&#39;s treated exactly like
+a network failure and falls through to the static fallback. The API
+contract to the frontend is &quot;you will always get a well-shaped object,&quot;
+never &quot;you&#39;ll get whatever the model felt like returning.&quot;</p>
+<p><strong>Why <code>openai/gpt-oss-120b</code> specifically:</strong> Groq deprecated the more
+commonly-referenced <code>llama-3.3-70b-versatile</code> model in mid-2026 and
+recommends <code>gpt-oss-120b</code> as the replacement for general-purpose/reasoning
+work — worth mentioning if a judge who&#39;s used Groq before asks &quot;why not
+Llama.&quot;</p>
+<hr>
+<h2 id="8-the-data-layer">8. The data layer</h2>
+<p><strong>Two sources of truth, by design, not by accident:</strong></p>
+<ol>
+<li><strong><code>prisma/schema.prisma</code></strong> — a normal relational schema: <code>Mandi</code>,
+<code>Commodity</code>, <code>DailyPrice</code> (many-to-many via price rows), backed by
+SQLite for zero-ops local development.</li>
+<li><strong><code>data/mandi_prices_fallback.json</code></strong> — a flat, denormalized snapshot of
+the same data, committed to the repo. This is what actually runs the
+demo if there&#39;s no seeded database in front of a judge.</li>
+</ol>
+<pre><code class="language-prisma">model DailyPrice {
+  id          Int      @id @default(autoincrement())
+  mandiId     Int
+  commodityId Int
+  minPrice    Float
+  maxPrice    Float
+  modalPrice  Float
+  date        DateTime
+  mandi     Mandi     @relation(fields: [mandiId], references: [id])
+  commodity Commodity @relation(fields: [commodityId], references: [id])
+  @@unique([mandiId, commodityId, date])   // one row per mandi+crop+day
+}
+</code></pre>
+<p><code>scripts/scrape_prices.py</code> is the (offline, run-by-hand) pipeline that
+would keep both in sync in a real deployment: it pulls from data.gov.in&#39;s
+Agmarknet dataset, upserts into SQLite, and atomically rewrites the JSON
+snapshot from whatever&#39;s now in the database. It&#39;s not wired into the live
+request path at all — it&#39;s a batch job, run on a schedule (cron, GitHub
+Action, whatever), because market prices change once a day, not once a
+request.</p>
+<p><strong>A subtle deployment detail worth knowing:</strong> the fallback JSON lives under
+<code>data/</code>, not <code>public/</code>. Vercel/Netlify serve <code>public/</code> from a separate
+static CDN layer that isn&#39;t guaranteed to be inside the same filesystem as
+the serverless function reading it — a file that resolves fine in
+<code>next dev</code> can 404 in production. Keeping it as ordinary source under
+<code>data/</code>, read via <code>process.cwd()</code>, sidesteps that entirely.</p>
+<hr>
+<h2 id="9-the-two-nextjs-routes-at-a-glance">9. The two Next.js routes at a glance</h2>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Method</th>
+<th>In</th>
+<th>Out</th>
+<th>Never fails because</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/api/advisory</code></td>
+<td>POST</td>
+<td><code>{ query, language, location? }</code></td>
+<td>one advisory object</td>
+<td>static per-language fallback text</td>
+</tr>
+<tr>
+<td><code>/api/predictions</code></td>
+<td>POST</td>
+<td><code>{ language, location? }</code></td>
+<td>array of 5 crop forecasts</td>
+<td>static per-language fallback array</td>
+</tr>
+<tr>
+<td><code>/qr</code></td>
+<td>GET</td>
+<td>—</td>
+<td>server-rendered QR code</td>
+<td>falls back to a plain-text message if SVG generation fails</td>
+</tr>
+</tbody></table>
+<p>The <code>/qr</code> page deserves a mention because of one nice detail: it reads the
+<strong>request&#39;s own host header</strong> to build the URL it encodes, instead of a
+hardcoded address —</p>
+<pre><code class="language-ts">const host = h.get(&#39;x-forwarded-host&#39;) ?? h.get(&#39;host&#39;) ?? &#39;localhost:3000&#39;;
+const appUrl = `${proto}://${host}/`;
+</code></pre>
+<p>— so the same code prints a working QR code whether it&#39;s opened on
+<code>localhost:3100</code> during a demo, a LAN IP at a real market gate, or the
+final Vercel domain, with no config change between environments.</p>
+<hr>
+<h2 id="10-frontend-structure-and-design-decisions">10. Frontend structure and design decisions</h2>
+<ul>
+<li><strong><code>app/page.tsx</code></strong> — one client component holding all UI state (language,
+transcript, advisory result, advanced-mode predictions). No routing
+library, no global state manager — the whole app is genuinely one
+screen, so <code>useState</code> is the right amount of complexity, not a
+simplification made under time pressure.</li>
+<li><strong><code>hooks/useVoice.ts</code></strong> — isolates every browser-quirk (permission
+denial, missing API, Chrome&#39;s async voice list) behind a hook that
+<em>never throws</em>, matching the same contract as the data layer. The
+component using it never needs a try/catch.</li>
+<li><strong><code>app/globals.css</code></strong> — plain CSS custom properties, no Tailwind/CSS
+framework. Deliberate: touch targets ≥ 64px, high local contrast (this
+runs on cheap screens in direct sunlight — not a cosmetic choice, an
+accessibility one), and a color language grounded in the actual subject
+(marigold/harvest-green/terracotta) instead of generic dashboard neon.</li>
+<li><strong>PWA manifest + icons</strong> — <code>display: standalone</code> lets a farmer &quot;Add to
+Home Screen&quot; from the QR-code page and get an app-like icon with no app
+store involved.</li>
+</ul>
+<hr>
+<h2 id="11-likely-judge-questions-answered">11. Likely judge questions, answered</h2>
+<p><strong>&quot;What happens if your API key runs out mid-demo?&quot;</strong>
+Nothing visibly breaks. Every LLM call is wrapped so a failure returns the
+same static fallback used when no key is configured at all — same UI, same
+HTTP 200, just less personalized wording. Worth demonstrating live if asked.</p>
+<p><strong>&quot;Why not just use Google Translate / a translation API instead of asking
+the LLM to write in the target language directly?&quot;</strong>
+Two hops (reason in English, then translate) tends to produce stiffer,
+more literal phrasing. Asking the model to write the advice sentence
+natively in Hindi/Telugu/Tamil in the same call gets more natural, farmer-
+appropriate language, and it&#39;s one API call instead of two.</p>
+<p><strong>&quot;How do you know the AI isn&#39;t hallucinating a mandi that doesn&#39;t exist?&quot;</strong>
+The prices given to the model are the <em>only</em> prices it&#39;s shown — it&#39;s
+asked to recommend based on the data in the prompt, not asked to recall
+mandi names from its own training. The <code>isAdvisory()</code> guard checks shape,
+not truthfulness, so this is an honest limitation: nothing currently
+verifies the recommended mandi name is literally one of the ones in the
+price list passed in. (Good, honest answer if pressed further: &quot;that&#39;s the
+next validation we&#39;d add — cross-check <code>recommendedMandi</code> against the
+mandi names actually in the prompt.&quot;)</p>
+<p><strong>&quot;Why SQLite instead of a hosted database?&quot;</strong>
+Zero-ops for a hackathon timeline — no external service to provision, no
+network dependency for local dev. The tradeoff, openly acknowledged: SQLite
+files don&#39;t persist on serverless deployments, which is exactly why the
+JSON-snapshot fallback exists as a first-class part of the architecture,
+not an afterthought.</p>
+<p><strong>&quot;Does this work offline?&quot;</strong>
+Partially, and worth being precise about which part: speech-to-text runs
+through the phone&#39;s own OS/browser engine (no network round-trip for
+recognition itself on most Android Chrome setups), but getting an actual
+price advisory still needs a network call to the server. What <em>doesn&#39;t</em>
+need network once the page is loaded: the static fallback advisories,
+since they&#39;re bundled into the route code itself.</p>
+<p><strong>&quot;What was the hardest bug?&quot;</strong>
+The Prisma module-load throw described in §6 — a failure that happens
+<em>before</em> any of the carefully-written error handling gets a chance to run,
+because it fires at import time, not call time. The lesson generalizes:
+&quot;never throws&quot; isn&#39;t true just because you wrote a try/catch somewhere —
+it&#39;s only true if you checked <em>every</em> place an exception could originate,
+including ones outside function bodies.</p>
+<p><strong>&quot;How would you scale this to more crops / more languages?&quot;</strong>
+<code>CROPS</code> in <code>app/page.tsx</code> and the crop list in the predictions system
+prompt are both small, explicit arrays — adding a crop is a one-line
+addition in two places, not a schema migration. Adding a language means
+adding one more key to the <code>STRINGS</code> object and one more <code>VoiceLanguageCode</code>
+— the type system (<code>Record&lt;UiLanguage, string&gt;</code>) forces every string to be
+translated for every language, so it&#39;s impossible to ship a
+partially-translated UI without a compile error.</p>
+<hr>
+<h2 id="12-honest-limitations-have-these-ready-judges-respect-this-more-than-a-claim-of-perfection">12. Honest limitations (have these ready — judges respect this more than a claim of perfection)</h2>
+<ul>
+<li>No authentication/rate-limiting on the API routes — fine for a demo,
+not fine for production traffic.</li>
+<li>The LLM&#39;s <code>recommendedMandi</code> isn&#39;t cross-checked against the actual
+mandi names supplied (§11).</li>
+<li>Crop detection from voice transcript is substring matching, not NLU — it
+won&#39;t catch a crop described indirectly.</li>
+<li>SQLite + Prisma is a local-dev convenience, not a production data store;
+a real deployment needs a hosted Postgres (or similar) behind the same
+<code>MarketPrice</code> interface, which the code is already shaped to swap in
+without touching the routes above it.</li>
+</ul>
+
+    </main>
+  </div>
+</body>
+</html>
