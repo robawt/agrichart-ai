@@ -197,3 +197,5 @@ For a quick hackathon demo, the fallback-JSON path is usually enough.
   as if it were fact — while they're making a real financial decision —
   would be a dark pattern, not a legitimate nudge. The trust signal here is
   the honestly-computable "best of N mandis compared" instead.
+#   a g r i p r o t o  
+ 
