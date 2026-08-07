@@ -306,6 +306,54 @@ a:focus-visible {
   opacity: 1;
 }
 
+.type-fallback {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--vermilion-dim);
+  border: 1px solid var(--vermilion);
+}
+
+.type-fallback-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.type-fallback-row {
+  display: flex;
+  gap: 8px;
+}
+
+.type-fallback-input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.type-fallback-input:focus-visible {
+  outline: 2px solid var(--marigold);
+}
+
+.type-fallback-submit {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-sm);
+  background: var(--marigold);
+  color: var(--marigold-ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+
 /* --------------------------------------------------------------------------
    Crop grid
    -------------------------------------------------------------------------- */

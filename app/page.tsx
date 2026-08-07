@@ -54,6 +54,9 @@ const STRINGS: Record<
     priceGap: string;
     noVoice: string;
     youSaid: string;
+    typeInstead: string;
+    typePlaceholder: string;
+    send: string;
     retry: string;
     advanced: string;
     simple: string;
@@ -79,6 +82,9 @@ const STRINGS: Record<
     priceGap: 'Extra you earn',
     noVoice: 'Voice not supported — tap a crop below.',
     youSaid: 'You said',
+    typeInstead: "Voice isn't working right now — you can type instead:",
+    typePlaceholder: 'e.g. Tomato price today',
+    send: 'Ask',
     retry: 'Something went wrong. Please try again.',
     advanced: 'Advanced',
     simple: 'Simple',
@@ -103,6 +109,9 @@ const STRINGS: Record<
     priceGap: 'ज़्यादा कमाई',
     noVoice: 'आवाज़ नहीं — नीचे फसल दबाएँ।',
     youSaid: 'आपने कहा',
+    typeInstead: 'आवाज़ अभी काम नहीं कर रही — आप टाइप कर सकते हैं:',
+    typePlaceholder: 'जैसे: आज टमाटर का भाव',
+    send: 'पूछें',
     retry: 'कुछ गड़बड़ हुई। फिर कोशिश करें।',
     advanced: 'विस्तृत',
     simple: 'सादा',
@@ -127,6 +136,9 @@ const STRINGS: Record<
     priceGap: 'అదనపు లాభం',
     noVoice: 'వాయిస్ పనిచేయదు — కింద పంట నొక్కండి.',
     youSaid: 'మీరు చెప్పింది',
+    typeInstead: 'వాయిస్ ఇప్పుడు పనిచేయడం లేదు — మీరు టైప్ చేయవచ్చు:',
+    typePlaceholder: 'ఉదా: ఈరోజు టమోటా ధర',
+    send: 'అడగండి',
     retry: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.',
     advanced: 'అడ్వాంస్డ్',
     simple: 'సింపిల్',
@@ -151,6 +163,9 @@ const STRINGS: Record<
     priceGap: 'கூடுதல் வருமானம்',
     noVoice: 'குரல் இல்லை — கீழே பயிரை தட்டுங்கள்.',
     youSaid: 'நீங்கள் சொன்னது',
+    typeInstead: 'குரல் இப்போது வேலை செய்யவில்லை — நீங்கள் தட்டச்சு செய்யலாம்:',
+    typePlaceholder: 'எ.கா: இன்று தக்காளி விலை',
+    send: 'கேளுங்கள்',
     retry: 'ஏதோ தவறு. மீண்டும் முயற்சிக்கவும்.',
     advanced: 'மேம்பட்ட',
     simple: 'இருந்த',
@@ -296,12 +311,14 @@ export default function HomePage() {
   const [loadingPredictions, setLoadingPredictions] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeCrop, setActiveCrop] = useState<string | null>(null);
+  const [typedQuery, setTypedQuery] = useState('');
 
   const {
     isListening,
     transcript,
     isSpeaking,
     supported,
+    error: voiceError,
     startListening,
     stopListening,
     speak,
@@ -391,6 +408,14 @@ export default function HomePage() {
   }, [isListening, transcript, fetchAdvisory]);
 
   // ---- Handlers -----------------------------------------------------------
+
+  // Voice errors are already logged inside the hook itself, but surfacing a
+  // second log here too means anyone watching the console doesn't need to
+  // know to look inside hooks/useVoice.ts specifically.
+  useEffect(() => {
+    if (voiceError) console.warn('[page] voice error surfaced from useVoice:', voiceError);
+  }, [voiceError]);
+
   const onMicPress = () => {
     if (!supported) return;
     if (isListening) stopListening();
@@ -399,6 +424,14 @@ export default function HomePage() {
 
   const onCropPress = (cropKey: string, query: string) => {
     void fetchAdvisory(`${query} mandi price today`, cropKey);
+  };
+
+  const onTypedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = typedQuery.trim();
+    if (!q) return;
+    void fetchAdvisory(q, detectCropFromText(q));
+    setTypedQuery('');
   };
 
   const onPlayPress = () => {
@@ -479,6 +512,32 @@ export default function HomePage() {
               <div className="transcript-label">{t.youSaid}</div>
               <div className={`transcript-text${transcript ? ' has-text' : ''}`}>{transcript || '…'}</div>
             </div>
+          )}
+
+          {/* Typed fallback — shown only when voice genuinely isn't working
+              (unsupported browser, or the last recognition attempt errored),
+              so it doesn't clutter the primary voice-first flow when voice
+              is working fine. Submits through the exact same fetchAdvisory
+              path a spoken query or a crop tap would. */}
+          {(!supported || voiceError) && (
+            <form className="type-fallback" onSubmit={onTypedSubmit}>
+              <label className="type-fallback-label" htmlFor="typed-query">
+                {t.typeInstead}
+              </label>
+              <div className="type-fallback-row">
+                <input
+                  id="typed-query"
+                  type="text"
+                  value={typedQuery}
+                  onChange={(e) => setTypedQuery(e.target.value)}
+                  placeholder={t.typePlaceholder}
+                  className="type-fallback-input"
+                />
+                <button type="submit" className="type-fallback-submit">
+                  {t.send}
+                </button>
+              </div>
+            </form>
           )}
         </section>
 

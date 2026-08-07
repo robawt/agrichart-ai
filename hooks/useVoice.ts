@@ -73,6 +73,50 @@ function isLanguageCode(code: string): code is VoiceLanguageCode {
 }
 
 // ---------------------------------------------------------------------------
+// Debug logging — prefixed and consistent so it's easy to filter/grep in
+// devtools when diagnosing "voice isn't working" reports.
+// ---------------------------------------------------------------------------
+
+const LOG_PREFIX = '[useVoice]';
+
+function log(...args: unknown[]) {
+  // eslint-disable-next-line no-console
+  console.log(LOG_PREFIX, ...args);
+}
+
+function logWarn(...args: unknown[]) {
+  // eslint-disable-next-line no-console
+  console.warn(LOG_PREFIX, ...args);
+}
+
+function logError(...args: unknown[]) {
+  // eslint-disable-next-line no-console
+  console.error(LOG_PREFIX, ...args);
+}
+
+/**
+ * Every SpeechRecognition error code we've actually seen fire, mapped to a
+ * message worth showing a developer (and, trimmed down, a user). Chrome's
+ * recognizer sends audio to Google's servers for processing — it is NOT
+ * on-device — so 'network' specifically means "the browser couldn't reach
+ * that speech backend," not "your app's server is down."
+ */
+const ERROR_MESSAGES: Record<string, string> = {
+  'no-speech': 'No speech detected — the mic was open but heard nothing before timing out.',
+  'audio-capture': 'No microphone found, or the OS/browser blocked access to it.',
+  'not-allowed': 'Microphone permission was denied. Check the site permission icon in the address bar.',
+  'service-not-allowed': "The browser's speech recognition service refused this request.",
+  network:
+    "Network error from the browser's speech backend. Chrome's SpeechRecognition sends audio to " +
+    'Google servers for processing — it needs real internet access, not just a reachable localhost.',
+  aborted: 'Recognition was aborted (e.g. a new session started before this one finished).',
+};
+
+function describeSpeechError(code: string): string {
+  return ERROR_MESSAGES[code] ?? `Unrecognized speech error code: "${code}".`;
+}
+
+// ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
 
@@ -85,6 +129,14 @@ export interface UseVoice {
   isSpeaking: boolean;
   /** False on SSR, unsupported browsers, and non-secure contexts. */
   supported: boolean;
+  /**
+   * Human-readable description of the most recent recognition error, or
+   * null if the last session ended cleanly. Cleared at the start of each
+   * new `startListening` call. See ERROR_MESSAGES for the full code list
+   * this can describe (no-speech / audio-capture / not-allowed /
+   * service-not-allowed / network / aborted).
+   */
+  error: string | null;
   /** Begin capturing speech. No-op (never throws) when unsupported/denied. */
   startListening: (languageCode: VoiceLanguageCode) => void;
   /** Stop the current capture session early (recognition still fires onend). */
@@ -100,15 +152,37 @@ export function useVoice(): UseVoice {
   const [transcript, setTranscript] = useState('');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [supported, setSupported] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   // Detect support client-side only, warm up the voice list (Chrome populates
   // getVoices() asynchronously), and release mic/speech on unmount.
+  //
+  // Explicit `typeof window !== 'undefined'` guard: this effect body never
+  // runs during SSR/build (effects don't run on the server at all), but the
+  // guard is kept anyway so this function reads correctly in isolation and
+  // survives being copy-pasted somewhere that isn't as safe.
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+
     const recognitionAvailable = getRecognitionCtor() !== null;
-    const synthesisAvailable =
-      typeof window !== 'undefined' && 'speechSynthesis' in window;
+    const synthesisAvailable = 'speechSynthesis' in window;
     setSupported(recognitionAvailable && synthesisAvailable);
+    log('support check —', {
+      recognitionAvailable,
+      synthesisAvailable,
+      ctor: recognitionAvailable
+        ? (window as unknown as Record<string, unknown>).SpeechRecognition
+          ? 'window.SpeechRecognition'
+          : 'window.webkitSpeechRecognition'
+        : 'none',
+    });
+    if (!recognitionAvailable) {
+      logWarn(
+        'SpeechRecognition is not available in this browser — voice input will stay disabled. ' +
+          'Chrome/Edge on desktop and Android support it; Firefox and Safari historically do not.',
+      );
+    }
 
     const warmVoices = () => window.speechSynthesis.getVoices();
     if (synthesisAvailable) {
@@ -131,9 +205,14 @@ export function useVoice(): UseVoice {
   }, []);
 
   const startListening = useCallback((languageCode: VoiceLanguageCode) => {
+    if (typeof window === 'undefined') return; // guard, mirrors the effect above
     const Ctor = getRecognitionCtor();
-    if (!Ctor) return;
+    if (!Ctor) {
+      logWarn('startListening called but no SpeechRecognition constructor is available — ignoring.');
+      return;
+    }
     const lang = isLanguageCode(languageCode) ? languageCode : 'en-IN';
+    log('startListening —', { requested: languageCode, resolved: lang });
 
     try {
       // Abort any stale session before starting a new one.
@@ -146,22 +225,43 @@ export function useVoice(): UseVoice {
       recognition.interimResults = true;
 
       recognition.onstart = () => {
+        log('onstart — mic is open, listening in', lang);
         setTranscript('');
+        setError(null);
         setIsListening(true);
       };
       recognition.onresult = (event) => {
         let text = '';
+        let finalCount = 0;
         for (let i = 0; i < event.results.length; i += 1) {
           text += event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalCount += 1;
         }
+        log('onresult —', { text, resultCount: event.results.length, finalCount });
         setTranscript(text);
       };
       // Fires for mic-permission denial ('not-allowed'), silence
-      // ('no-speech'), offline engines ('network'), etc. Never rethrow.
-      recognition.onerror = () => {
+      // ('no-speech'), offline engines ('network'), etc. Never rethrow —
+      // this hook's hard contract is that it never throws upward — but do
+      // log every field of the event and surface a description via `error`
+      // so a caller (or a developer with devtools open) can actually tell
+      // what happened instead of just seeing listening silently stop.
+      recognition.onerror = (event) => {
+        const description = describeSpeechError(event.error);
+        if (event.error === 'network') {
+          logWarn(
+            `onerror("network") — ${description}`,
+          );
+        } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          logError(`onerror("${event.error}") — ${description}`, event);
+        } else {
+          log(`onerror("${event.error}") —`, description, event);
+        }
+        setError(description);
         setIsListening(false);
       };
       recognition.onend = () => {
+        log('onend — recognition session closed');
         setIsListening(false);
         if (recognitionRef.current === recognition) {
           recognitionRef.current = null;
@@ -169,17 +269,22 @@ export function useVoice(): UseVoice {
       };
 
       recognition.start();
-    } catch {
+      log('recognition.start() called successfully');
+    } catch (err) {
       // start() throws if called twice synchronously on some engines.
+      logError('recognition.start() threw synchronously —', err);
+      setError(err instanceof Error ? err.message : 'Failed to start speech recognition.');
       setIsListening(false);
     }
   }, []);
 
   const stopListening = useCallback(() => {
+    log('stopListening — user requested early stop');
     try {
       recognitionRef.current?.stop();
-    } catch {
+    } catch (err) {
       // ignore — stop() on an idle recognizer is engine-dependent
+      log('stopListening — stop() threw on an already-idle recognizer (harmless):', err);
     }
   }, []);
 
@@ -233,6 +338,7 @@ export function useVoice(): UseVoice {
     transcript,
     isSpeaking,
     supported,
+    error,
     startListening,
     stopListening,
     speak,
