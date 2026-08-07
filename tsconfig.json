@@ -29,6 +29,7 @@
     "types/**/*",
     "prisma/**/*.ts",
     "lib/**/*",
+    "hooks/**/*",
     "scripts/**/*.ts",
     "app/**/*",
     ".next/types/**/*.ts",
