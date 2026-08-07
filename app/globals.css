@@ -1,0 +1,65 @@
+/* AgriChart AI — global styles.
+   Design goals: high contrast on dark backgrounds, very large type,
+   generous spacing — optimised for semi-literate users on cheap phones. */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background: #0b0f0c;
+  color: #f5f5f0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Pulsing red ring around the mic button while recording. */
+@keyframes mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+  }
+  70% {
+    box-shadow: 0 0 0 42px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+.mic-listening {
+  animation: mic-pulse 1.4s ease-out infinite;
+}
+
+/* Soft glow behind the active traffic-light badge. */
+@keyframes badge-glow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+.badge-active {
+  animation: badge-glow 1.8s ease-in-out infinite;
+}
+
+/* Respect reduced-motion preferences: no pulsing/glow animations. */
+@media (prefers-reduced-motion: reduce) {
+  .mic-listening,
+  .badge-active {
+    animation: none;
+  }
+}
