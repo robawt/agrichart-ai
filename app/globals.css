@@ -102,10 +102,10 @@ input:focus-visible {
   gap: 22px;
 }
 
-/* The chat layout fills the viewport height so the message list can scroll
-   internally and the input bar can stay pinned at the bottom, instead of
-   the whole page scrolling like a normal document. */
-.chat-app-main {
+/* The voice-first layout fills the viewport height: a fixed hero up top
+   (the mic — always fully visible, never scrolled away) and a chat panel
+   below that scrolls internally within whatever height remains. */
+.voice-first-main {
   height: 100vh;
   max-height: 100vh;
   padding-bottom: 14px;
@@ -187,8 +187,131 @@ input:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Chat thread
+   Hero — the one dominant, unmistakable action. Everything here is sized
+   and colored to win the first glance: biggest element on screen, most
+   saturated color, dead center.
    -------------------------------------------------------------------------- */
+
+.hero-mic-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 2px;
+  flex-shrink: 0;
+}
+
+.hero-mic-wrap {
+  position: relative;
+}
+
+.hero-mic-btn {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  font-size: 54px;
+  line-height: 1;
+  color: var(--bg);
+  background: var(--harvest);
+  border: 4px solid rgba(245, 236, 216, 0.18);
+  transition: background-color 0.15s, transform 0.1s;
+}
+
+.hero-mic-btn:active {
+  transform: scale(0.96);
+}
+
+.hero-mic-btn.is-listening {
+  background: var(--vermilion);
+}
+
+.hero-mic-btn:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  border-color: var(--border);
+  animation: none !important;
+}
+
+/* A slow "breathing" glow before the very first interaction — a wordless
+   nudge to tap it, gone for good the moment anything is ever sent. */
+.hero-mic-btn.is-idle-pulse {
+  animation: idle-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes idle-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(123, 160, 91, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 18px rgba(123, 160, 91, 0);
+  }
+}
+
+.hero-mic-wrap.is-listening-ring::before,
+.hero-mic-wrap.is-listening-ring::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 3px solid var(--vermilion);
+  pointer-events: none;
+  animation: mic-ring 1.6s ease-out infinite;
+}
+
+.hero-mic-wrap.is-listening-ring::after {
+  animation-delay: 0.8s;
+}
+
+@keyframes mic-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.hero-mic-caption {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--marigold);
+  text-align: center;
+  max-width: 300px;
+  min-height: 22px;
+}
+
+.hero-mic-caption.is-listening {
+  color: var(--vermilion);
+}
+
+/* --------------------------------------------------------------------------
+   Chat panel — secondary by design: contained in its own card (rather than
+   floating on the page background like the hero), smaller label, no
+   saturated color competing with the mic above it.
+   -------------------------------------------------------------------------- */
+
+.chat-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 12px;
+}
+
+.chat-panel-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+  padding-left: 2px;
+}
 
 .chat-scroll {
   flex: 1;
@@ -198,7 +321,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 6px 2px;
+  padding: 4px 2px;
 }
 
 .chat-row {
@@ -216,19 +339,19 @@ input:focus-visible {
 }
 
 .chat-avatar {
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
   flex-shrink: 0;
   padding-bottom: 6px;
 }
 
 .chat-bubble {
-  max-width: 80%;
-  padding: 10px 14px;
+  max-width: 82%;
+  padding: 9px 12px;
   border-radius: var(--r-md);
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   animation: enter 0.25s ease-out both;
 }
 
@@ -245,8 +368,35 @@ input:focus-visible {
   border-bottom-left-radius: 4px;
 }
 
+/* A verdict tag turns the bubble into the "info card" — colored edge plus
+   a bold uppercase label — without a separate huge card taking over the
+   whole screen the way the old single-result flow did. Color still means
+   exactly one thing (a real sell-or-not signal), so it never appears on
+   a general question. */
+.chat-bubble-verdict {
+  border-left: 4px solid transparent; /* actual color set inline per message */
+  padding-left: 10px;
+}
+
+.verdict-chip {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid currentColor;
+}
+
+.chat-bubble-content-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .chat-bubble-text {
-  font-size: 16px;
+  font-size: 15.5px;
   line-height: 1.45;
   font-weight: 600;
   white-space: pre-wrap;
@@ -322,7 +472,9 @@ input:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Crop quick-insert shortcuts
+   Crop quick-insert shortcuts — grouped with the hero mic above, not the
+   chat panel: tapping one is the same "no typing, no reading" affordance
+   as speaking, so it belongs with that half of the screen, not this one.
    -------------------------------------------------------------------------- */
 
 .crop-shortcuts-wrap {
@@ -330,21 +482,23 @@ input:focus-visible {
   flex-direction: column;
   gap: 6px;
   flex-shrink: 0;
+  width: 100%;
 }
 
 .section-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.3px;
+  text-align: center;
 }
 
 .crop-shortcuts {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 0 2px 2px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -379,95 +533,29 @@ input:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Listening preview + no-voice note
+   Compact input row inside the chat panel — text only, deliberately no
+   mic here. Duplicating the mic into a second location is exactly the
+   "too many buttons to choose between" problem this whole layout exists
+   to avoid; the text box is the one secondary option, nothing else.
    -------------------------------------------------------------------------- */
 
-.listening-preview {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: var(--r-pill);
-  background: var(--vermilion-dim);
-  color: var(--vermilion);
-  font-size: 14px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.listening-preview-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--vermilion);
-  flex-shrink: 0;
-  animation: mic-ring 1.2s ease-out infinite;
-}
-
-@keyframes mic-ring {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-.no-voice-note {
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-  flex-shrink: 0;
-}
-
-/* --------------------------------------------------------------------------
-   Input bar
-   -------------------------------------------------------------------------- */
-
-.chat-inputbar {
+.chat-inputbar-compact {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.chat-mic-btn {
-  flex-shrink: 0;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  font-size: 24px;
-  background: var(--harvest);
-  color: var(--bg);
-  border: 2px solid rgba(245, 236, 216, 0.18);
-  transition: background-color 0.15s, transform 0.1s;
-}
-
-.chat-mic-btn:active {
-  transform: scale(0.94);
-}
-
-.chat-mic-btn.is-listening {
-  background: var(--vermilion);
-}
-
-.chat-mic-btn:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
 }
 
 .chat-text-input {
   flex: 1;
   min-width: 0;
-  min-height: 52px;
+  min-height: 46px;
   padding: 0 14px;
   border-radius: var(--r-pill);
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .chat-text-input:disabled {
@@ -476,13 +564,13 @@ input:focus-visible {
 
 .chat-send-btn {
   flex-shrink: 0;
-  min-height: 52px;
-  padding: 0 20px;
+  min-height: 46px;
+  padding: 0 16px;
   border-radius: var(--r-pill);
   background: var(--marigold);
   color: var(--marigold-ink);
   font-weight: 800;
-  font-size: 15px;
+  font-size: 14px;
   transition: opacity 0.15s, transform 0.1s;
 }
 
@@ -612,7 +700,9 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .listening-preview-dot,
+  .hero-mic-wrap.is-listening-ring::before,
+  .hero-mic-wrap.is-listening-ring::after,
+  .hero-mic-btn.is-idle-pulse,
   .animate-enter,
   .shimmer,
   .chat-bubble,
