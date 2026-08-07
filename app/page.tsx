@@ -3,20 +3,24 @@
 /**
  * AgriChart AI — main farmer-facing UI.
  *
- * Voice-first, high-contrast, single-screen flow for semi-literate users:
- *   1. Pick a language (big toggle, always visible).
- *   2. Tap the giant mic and ask, OR tap a crop card (no typing needed).
- *   3. Read/hear the advisory: traffic-light stamp + spoken advice.
+ * Full conversational chat, replacing the old one-shot "ask once, get one
+ * ticket" flow. Two entry points into the same conversation:
+ *   1. Tap the mic and speak — the final transcript becomes a chat message.
+ *   2. Type into the always-visible text box and hit Send.
+ * A row of crop shortcuts above the input bar just inserts a canned
+ * question, so a farmer never strictly has to type or speak at all.
  *
- * Advanced mode adds per-crop price predictions (RISING/FALLING/STABLE)
- * fetched from /api/predictions.
+ * Every assistant reply: (a) types on screen character-by-character,
+ * (b) plays automatically through text-to-speech the moment it arrives —
+ * matching how the old single-card flow read advice aloud, just per
+ * message now instead of per single result.
  *
- * Data source: POST /api/advisory (always HTTP 200 with a valid advisory).
- * Voice I/O: hooks/useVoice.ts.
+ * Data source: POST /api/chat (always HTTP 200 with a valid reply — same
+ * never-throws contract as every other route in this app). Voice I/O:
+ * hooks/useVoice.ts.
  *
- * Styling lives in app/globals.css as named classes (see .ticket,
- * .verdict-stamp, .crop-card, etc.) — only genuinely per-item dynamic
- * values (an action's colour, a confidence bar's width) are set inline.
+ * Note: /api/advisory and /api/predictions still exist and still work —
+ * this page just no longer calls them. See docs/ARCHITECTURE_AND_QA.md.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -45,258 +49,101 @@ const STRINGS: Record<
   {
     tapToSpeak: string;
     listening: string;
-    askAbout: string;
-    checkPrice: string;
-    loading: string;
-    play: string;
-    playing: string;
-    bestMandi: string;
-    priceGap: string;
     noVoice: string;
-    youSaid: string;
-    typeInstead: string;
-    typePlaceholder: string;
+    chatPlaceholder: string;
     send: string;
-    retry: string;
-    advanced: string;
-    simple: string;
-    predictionsTitle: string;
-    trendRising: string;
-    trendFalling: string;
-    trendStable: string;
-    confidence: string;
-    predictedRange: string;
-    why: string;
+    thinking: string;
+    greeting: string;
+    checkPrice: string;
     poweredBy: string;
+    errorReply: string;
+    replay: string;
   }
 > = {
   en: {
     tapToSpeak: 'Tap & speak',
     listening: 'Listening…',
-    askAbout: 'Ask about any crop price',
-    checkPrice: 'Quick price check',
-    loading: 'Thinking…',
-    play: 'Play advice',
-    playing: 'Playing…',
-    bestMandi: 'Best mandi',
-    priceGap: 'Extra you earn',
-    noVoice: 'Voice not supported — tap a crop below.',
-    youSaid: 'You said',
-    typeInstead: "Voice isn't working right now — you can type instead:",
-    typePlaceholder: 'e.g. Tomato price today',
-    send: 'Ask',
-    retry: 'Something went wrong. Please try again.',
-    advanced: 'Advanced',
-    simple: 'Simple',
-    predictionsTitle: 'AI market outlook',
-    trendRising: 'RISING',
-    trendFalling: 'FALLING',
-    trendStable: 'STABLE',
-    confidence: 'Confidence',
-    predictedRange: 'Expected price',
-    why: 'Why',
+    noVoice: 'Voice not supported on this browser — type below instead.',
+    chatPlaceholder: 'Type your question…',
+    send: 'Send',
+    thinking: 'Typing…',
+    greeting: "Hi! I'm AgriChart AI. Ask me about crop prices, mandis, weather, or farming schemes.",
+    checkPrice: 'Quick questions',
     poweredBy: 'Powered by Groq AI',
+    errorReply: "Sorry, I couldn't reach the server just now. Please try again in a moment.",
+    replay: 'Play this message aloud',
   },
   hi: {
     tapToSpeak: 'दबाएँ और बोलें',
     listening: 'सुन रहे हैं…',
-    askAbout: 'किसी भी फसल का भाव पूछें',
-    checkPrice: 'तेज़ भाव ज़ानें',
-    loading: 'सोच रहे हैं…',
-    play: 'सुनें',
-    playing: 'सुना रहा है…',
-    bestMandi: 'सबसे अच्छी मंडी',
-    priceGap: 'ज़्यादा कमाई',
-    noVoice: 'आवाज़ नहीं — नीचे फसल दबाएँ।',
-    youSaid: 'आपने कहा',
-    typeInstead: 'आवाज़ अभी काम नहीं कर रही — आप टाइप कर सकते हैं:',
-    typePlaceholder: 'जैसे: आज टमाटर का भाव',
-    send: 'पूछें',
-    retry: 'कुछ गड़बड़ हुई। फिर कोशिश करें।',
-    advanced: 'विस्तृत',
-    simple: 'सादा',
-    predictionsTitle: 'AI बाज़ार अनुमान',
-    trendRising: 'बढ़ेगा',
-    trendFalling: 'घटेगा',
-    trendStable: 'थिराव',
-    confidence: 'विश्वास',
-    predictedRange: 'अनुमानित दाम',
-    why: 'क्यों',
+    noVoice: 'इस ब्राउज़र में आवाज़ काम नहीं करती — नीचे टाइप करें।',
+    chatPlaceholder: 'अपना सवाल लिखें…',
+    send: 'भेजें',
+    thinking: 'लिख रहे हैं…',
+    greeting: 'नमस्ते! मैं AgriChart AI हूँ। फसल के भाव, मंडी, मौसम या सरकारी योजनाओं के बारे में पूछें।',
+    checkPrice: 'तेज़ सवाल',
     poweredBy: 'Groq AI से संचालित',
+    errorReply: 'माफ़ करें, सर्वर से जुड़ नहीं पाए। कृपया थोड़ी देर बाद फिर कोशिश करें।',
+    replay: 'यह संदेश सुनें',
   },
   te: {
     tapToSpeak: 'నొక్కి మాట్లాడండి',
     listening: 'వింటున్నాం…',
-    askAbout: 'ఏ పంట ధరైనా అడగండి',
-    checkPrice: 'త్వరిత ధర చూడండి',
-    loading: 'ఆలోచిస్తున్నాం…',
-    play: 'వినండి',
-    playing: 'వినిపిస్తున్నాం…',
-    bestMandi: 'ఉత్తమ మార్కెట్',
-    priceGap: 'అదనపు లాభం',
-    noVoice: 'వాయిస్ పనిచేయదు — కింద పంట నొక్కండి.',
-    youSaid: 'మీరు చెప్పింది',
-    typeInstead: 'వాయిస్ ఇప్పుడు పనిచేయడం లేదు — మీరు టైప్ చేయవచ్చు:',
-    typePlaceholder: 'ఉదా: ఈరోజు టమోటా ధర',
-    send: 'అడగండి',
-    retry: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.',
-    advanced: 'అడ్వాంస్డ్',
-    simple: 'సింపిల్',
-    predictionsTitle: 'AI మార్కెట్ ఆవకాశం',
-    trendRising: 'పెరుగుతుంది',
-    trendFalling: 'తగ్గుతుంది',
-    trendStable: 'మార్పు లేదు',
-    confidence: 'నమ్మకం',
-    predictedRange: 'అనుమానిత ధర',
-    why: 'ఎందుకు',
+    noVoice: 'ఈ బ్రౌజర్‌లో వాయిస్ పనిచేయదు — కింద టైప్ చేయండి.',
+    chatPlaceholder: 'మీ ప్రశ్న టైప్ చేయండి…',
+    send: 'పంపండి',
+    thinking: 'టైప్ చేస్తున్నాం…',
+    greeting: 'నమస్కారం! నేను AgriChart AI. పంట ధరలు, మార్కెట్లు, వాతావరణం లేదా ప్రభుత్వ పథకాల గురించి అడగండి.',
+    checkPrice: 'త్వరిత ప్రశ్నలు',
     poweredBy: 'Groq AI ద్వారా నడిపే అవకాశం',
+    errorReply: 'క్షమించండి, సర్వర్‌ను చేరుకోలేకపోయాం. దయచేసి కొద్ది సేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
+    replay: 'ఈ సందేశం వినండి',
   },
   ta: {
     tapToSpeak: 'தட்டி பேசுங்கள்',
     listening: 'கேட்கிறது…',
-    askAbout: 'எந்த பயிர் விலையும் கேளுங்கள்',
-    checkPrice: 'சீக்கிர விலை',
-    loading: 'யோசிக்கிறது…',
-    play: 'கேளுங்கள்',
-    playing: 'ஒலிக்கிறது…',
-    bestMandi: 'சிறந்த சந்தை',
-    priceGap: 'கூடுதல் வருமானம்',
-    noVoice: 'குரல் இல்லை — கீழே பயிரை தட்டுங்கள்.',
-    youSaid: 'நீங்கள் சொன்னது',
-    typeInstead: 'குரல் இப்போது வேலை செய்யவில்லை — நீங்கள் தட்டச்சு செய்யலாம்:',
-    typePlaceholder: 'எ.கா: இன்று தக்காளி விலை',
-    send: 'கேளுங்கள்',
-    retry: 'ஏதோ தவறு. மீண்டும் முயற்சிக்கவும்.',
-    advanced: 'மேம்பட்ட',
-    simple: 'இருந்த',
-    predictionsTitle: 'AI சந்தேக கண்டுப்பு',
-    trendRising: 'எழுந்துகொண்டு',
-    trendFalling: 'குறையும்',
-    trendStable: 'ஒரே மாதிரி',
-    confidence: 'ஹேர்வை',
-    predictedRange: 'கணிக்கை விலை',
-    why: 'என்ன',
+    noVoice: 'இந்த உலாவியில் குரல் வேலை செய்யாது — கீழே தட்டச்சு செய்யுங்கள்.',
+    chatPlaceholder: 'உங்கள் கேள்வியை தட்டச்சு செய்யுங்கள்…',
+    send: 'அனுப்பு',
+    thinking: 'தட்டச்சு செய்கிறது…',
+    greeting: 'வணக்கம்! நான் AgriChart AI. பயிர் விலைகள், சந்தைகள், வானிலை அல்லது அரசு திட்டங்களைப் பற்றி கேளுங்கள்.',
+    checkPrice: 'விரைவு கேள்விகள்',
     poweredBy: 'Groq AI மூலம் செயல்படுகிறது',
+    errorReply: 'மன்னிக்கவும், சர்வரை அடைய முடியவில்லை. சிறிது நேரம் கழித்து முயற்சிக்கவும்.',
+    replay: 'இந்த செய்தியைக் கேளுங்கள்',
   },
 };
 
 // ---------------------------------------------------------------------------
-// Crops (icons do the talking; labels are a bonus)
+// Crops — quick-insert shortcuts above the input bar. No typing/speaking
+// required to ask about one of these; tapping just sends the question.
 // ---------------------------------------------------------------------------
 
-const CROPS: Array<{
-  key: string;
-  icon: string;
-  query: string;
-  names: Record<UiLanguage, string>;
-  /** Extra spoken forms (romanized Hindi, English synonyms) for transcript matching. */
-  aliases?: string[];
-}> = [
-  {
-    key: 'tomato',
-    icon: '🍅',
-    query: 'Tomato',
-    names: { en: 'Tomato', hi: 'टमाटर', te: 'టమోటా', ta: 'தக்காளி' },
-    aliases: ['tamatar'],
-  },
-  {
-    key: 'onion',
-    icon: '🧅',
-    query: 'Onion',
-    names: { en: 'Onion', hi: 'प्याज़', te: 'ఉల్లిపాయ', ta: 'வெங்காயம்' },
-    aliases: ['pyaz', 'pyaaz'],
-  },
-  {
-    key: 'potato',
-    icon: '🥔',
-    query: 'Potato',
-    names: { en: 'Potato', hi: 'आलू', te: 'బంగాళాదుంప', ta: 'உருளைக்கிழங்கு' },
-    aliases: ['aloo', 'alu'],
-  },
-  {
-    key: 'paddy',
-    icon: '🌾',
-    query: 'Paddy (Rice)',
-    names: { en: 'Paddy', hi: 'धान', te: 'వరి', ta: 'நெல்' },
-    aliases: ['rice', 'dhan', 'chawal'],
-  },
-  {
-    key: 'cotton',
-    icon: '🌸',
-    query: 'Cotton',
-    names: { en: 'Cotton', hi: 'कपास', te: 'పత్తి', ta: 'பருத்தி' },
-    aliases: ['kapas'],
-  },
+const CROPS: Array<{ key: string; icon: string; query: string; names: Record<UiLanguage, string> }> = [
+  { key: 'tomato', icon: '🍅', query: 'Tomato', names: { en: 'Tomato', hi: 'टमाटर', te: 'టమోటా', ta: 'தக்காளி' } },
+  { key: 'onion', icon: '🧅', query: 'Onion', names: { en: 'Onion', hi: 'प्याज़', te: 'ఉల్లిపాయ', ta: 'வெங்காயம்' } },
+  { key: 'potato', icon: '🥔', query: 'Potato', names: { en: 'Potato', hi: 'आलू', te: 'బంగాళాదుంప', ta: 'உருளைக்கிழங்கு' } },
+  { key: 'paddy', icon: '🌾', query: 'Paddy (Rice)', names: { en: 'Paddy', hi: 'धान', te: 'వరి', ta: 'நெல்' } },
+  { key: 'cotton', icon: '🌸', query: 'Cotton', names: { en: 'Cotton', hi: 'कपास', te: 'పత్తి', ta: 'பருத்தி' } },
 ];
 
-/**
- * Best-effort crop detection from a free-form voice transcript. Checks the
- * English query, every localized name, and a short list of common spoken
- * aliases (romanized Hindi is frequent even in non-Hindi UI/voice modes).
- * Plain substring matching — good enough for "टमाटर का भाव क्या है" /
- * "tomato price" style utterances, which is all this needs to handle.
- */
-function detectCropFromText(text: string): string | null {
-  const normalized = text.trim().toLowerCase();
-  if (!normalized) return null;
-  for (const crop of CROPS) {
-    const candidates = [crop.query, ...Object.values(crop.names), ...(crop.aliases ?? [])];
-    if (candidates.some((candidate) => normalized.includes(candidate.toLowerCase()))) {
-      return crop.key;
-    }
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------------------
-// Advisory traffic light
+// Chat message model
 // ---------------------------------------------------------------------------
 
-type AdvisoryAction = 'SELL_NOW' | 'HOLD' | 'TRANSPORT';
-type Trend = 'RISING' | 'FALLING' | 'STABLE';
-
-interface AdvisoryResult {
-  recommendedMandi: string;
-  priceDifference: string;
-  action: AdvisoryAction;
-  spokenAdvice: string;
+interface ChatMessage {
+  id: string;
+  sender: 'user' | 'assistant';
+  text: string;
 }
 
-interface CropPrediction {
-  crop: string;
-  trend: Trend;
-  confidence: number;
-  predictedPriceRange: string;
-  reasoning: string;
-  action: AdvisoryAction;
+function makeId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const ACTION_META: Record<AdvisoryAction, { color: string; labels: Record<UiLanguage, string> }> = {
-  SELL_NOW: {
-    color: 'var(--harvest)',
-    labels: { en: 'SELL NOW', hi: 'अभी बेचें', te: 'ఇప్పుడే అమ్మండి', ta: 'இப்போது விற்கவும்' },
-  },
-  HOLD: {
-    color: 'var(--marigold)',
-    labels: { en: 'HOLD', hi: 'रुकें', te: 'ఆపండి', ta: 'காத்திருங்கள்' },
-  },
-  TRANSPORT: {
-    color: 'var(--vermilion)',
-    labels: { en: 'OTHER MANDI', hi: 'दूसरी मंडी', te: 'మరో మార్కెట్', ta: 'வேறு சந்தை' },
-  },
-};
-
-const TREND_LABEL_KEY: Record<Trend, 'trendRising' | 'trendFalling' | 'trendStable'> = {
-  RISING: 'trendRising',
-  FALLING: 'trendFalling',
-  STABLE: 'trendStable',
-};
-
-const TREND_META: Record<Trend, { color: string; icon: string }> = {
-  RISING: { color: 'var(--harvest)', icon: '↗️' },
-  FALLING: { color: 'var(--vermilion)', icon: '↘️' },
-  STABLE: { color: 'var(--marigold)', icon: '→' },
-};
+/** How fast the typewriter effect reveals an assistant reply, in ms/char. */
+const TYPE_SPEED_MS = 20;
 
 // ---------------------------------------------------------------------------
 // Page
@@ -304,169 +151,166 @@ const TREND_META: Record<Trend, { color: string; icon: string }> = {
 
 export default function HomePage() {
   const [langId, setLangId] = useState<UiLanguage>('hi');
-  const [advancedMode, setAdvancedMode] = useState(false);
-  const [advisory, setAdvisory] = useState<AdvisoryResult | null>(null);
-  const [predictions, setPredictions] = useState<CropPrediction[] | null>(null);
-  const [loadingAdvisory, setLoadingAdvisory] = useState(false);
-  const [loadingPredictions, setLoadingPredictions] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [activeCrop, setActiveCrop] = useState<string | null>(null);
-  const [typedQuery, setTypedQuery] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [typedInput, setTypedInput] = useState('');
+  const [isThinking, setIsThinking] = useState(false);
+  const [typingId, setTypingId] = useState<string | null>(null);
+  const [typedChars, setTypedChars] = useState(0);
 
-  const {
-    isListening,
-    transcript,
-    isSpeaking,
-    supported,
-    error: voiceError,
-    startListening,
-    stopListening,
-    speak,
-  } = useVoice();
+  const { isListening, transcript, supported, error: voiceError, startListening, stopListening, speak } =
+    useVoice();
 
   const lang = LANGUAGES.find((l) => l.id === langId) ?? LANGUAGES[0];
   const t = STRINGS[lang.id];
 
-  // ---- Advisory fetch -----------------------------------------------------
-  const sentTranscriptRef = useRef('');
-  const inFlightRef = useRef(false);
-  const fetchAdvisory = useCallback(
-    async (query: string, cropKey: string | null) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
-      setLoadingAdvisory(true);
-      setError(null);
-      setActiveCrop(cropKey);
-      try {
-        const res = await fetch('/api/advisory', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query, language: lang.apiName }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as Partial<AdvisoryResult>;
-        if (
-          typeof data.recommendedMandi !== 'string' ||
-          typeof data.priceDifference !== 'string' ||
-          typeof data.spokenAdvice !== 'string' ||
-          typeof data.action !== 'string' ||
-          !(data.action in ACTION_META)
-        ) {
-          throw new Error('malformed advisory payload');
-        }
-        setAdvisory(data as AdvisoryResult);
-      } catch {
-        setAdvisory(null);
-        setError(t.retry);
-        sentTranscriptRef.current = '';
-      } finally {
-        inFlightRef.current = false;
-        setLoadingAdvisory(false);
-      }
+  // Mirrors `messages` so sendMessage (a stable useCallback) can always read
+  // the latest history without needing `messages` in its own dependency
+  // array — avoids both a stale closure and recreating the callback (and
+  // therefore re-running effects that depend on it) on every new message.
+  const messagesRef = useRef<ChatMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const sendingRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Seed a greeting whenever the thread is empty — fresh load, or right
+  // after a language switch clears it. Reads STRINGS directly rather than
+  // through `t` so it's correct even if this ever runs before the render
+  // that recomputes `lang`/`t` for the new language.
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.length === 0 ? [{ id: 'greeting', sender: 'assistant', text: STRINGS[langId].greeting }] : prev,
+    );
+  }, [langId]);
+
+  // Auto-scroll to the newest content, including as the typewriter reveals
+  // more of it — 'auto' (not 'smooth') so per-character ticks don't queue
+  // up a stack of competing scroll animations.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'auto' });
+  }, [messages, typedChars]);
+
+  // Typewriter effect for whichever message is currently `typingId`. Only
+  // the newest assistant message ever animates; everything else renders in
+  // full immediately (nobody wants old messages replaying on scroll-back).
+  useEffect(() => {
+    if (!typingId) return;
+    const msg = messages.find((m) => m.id === typingId);
+    if (!msg || typedChars >= msg.text.length) {
+      setTypingId(null);
+      return;
+    }
+    const timer = setTimeout(() => setTypedChars((c) => c + 1), TYPE_SPEED_MS);
+    return () => clearTimeout(timer);
+  }, [typingId, typedChars, messages]);
+
+  const appendAssistantMessage = useCallback(
+    (text: string) => {
+      const id = makeId();
+      setMessages((prev) => [...prev, { id, sender: 'assistant', text }]);
+      setTypingId(id);
+      setTypedChars(0);
+      // Automatic voice-over: fires the moment the reply arrives, not
+      // gated on the typing animation finishing — the two are independent.
+      speak(text, lang.voiceCode);
     },
-    [lang.apiName, t.retry],
+    [lang.voiceCode, speak],
   );
 
-  // ---- Predictions fetch (advanced mode) ----------------------------------
-  const fetchPredictions = useCallback(async () => {
-    setLoadingPredictions(true);
-    try {
-      const res = await fetch('/api/predictions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: lang.apiName }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { predictions?: CropPrediction[] };
-      if (!Array.isArray(data.predictions)) throw new Error('malformed predictions payload');
-      setPredictions(data.predictions);
-    } catch {
-      setPredictions(null);
-    } finally {
-      setLoadingPredictions(false);
-    }
-  }, [lang.apiName]);
+  const sendMessage = useCallback(
+    async (rawText: string) => {
+      const text = rawText.trim();
+      if (!text || sendingRef.current) return;
+      sendingRef.current = true;
 
-  // Auto-fetch predictions when entering advanced mode.
-  useEffect(() => {
-    if (advancedMode && predictions === null) {
-      void fetchPredictions();
-    }
-  }, [advancedMode, predictions, fetchPredictions]);
+      const userMsg: ChatMessage = { id: makeId(), sender: 'user', text };
+      const historyForApi = [...messagesRef.current, userMsg];
+      setMessages((prev) => [...prev, userMsg]);
+      setIsThinking(true);
 
-  // ---- Auto-send voice transcript -----------------------------------------
-  // Detects which crop was named in the transcript so the same button that
-  // lights up on a tap also lights up when the farmer just asks by voice —
-  // one consistent "this is what we heard" signal either way.
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: historyForApi.map((m) => ({ sender: m.sender, text: m.text })),
+            language: lang.apiName,
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as Partial<{ reply: string }>;
+        if (typeof data.reply !== 'string' || !data.reply.trim()) {
+          throw new Error('malformed chat payload');
+        }
+        appendAssistantMessage(data.reply.trim());
+      } catch (err) {
+        console.warn('[page] /api/chat request failed:', err);
+        appendAssistantMessage(t.errorReply);
+      } finally {
+        setIsThinking(false);
+        sendingRef.current = false;
+      }
+    },
+    [lang.apiName, t.errorReply, appendAssistantMessage],
+  );
+
+  // ---- Voice: final transcript becomes a chat message ---------------------
+  const sentTranscriptRef = useRef('');
   useEffect(() => {
     if (isListening) return;
     const said = transcript.trim();
     if (said && sentTranscriptRef.current !== said) {
       sentTranscriptRef.current = said;
-      void fetchAdvisory(said, detectCropFromText(said));
+      void sendMessage(said);
     }
-  }, [isListening, transcript, fetchAdvisory]);
+  }, [isListening, transcript, sendMessage]);
 
-  // ---- Handlers -----------------------------------------------------------
-
-  // Voice errors are already logged inside the hook itself, but surfacing a
-  // second log here too means anyone watching the console doesn't need to
-  // know to look inside hooks/useVoice.ts specifically.
   useEffect(() => {
     if (voiceError) console.warn('[page] voice error surfaced from useVoice:', voiceError);
   }, [voiceError]);
 
+  // ---- Handlers -------------------------------------------------------------
   const onMicPress = () => {
     if (!supported) return;
     if (isListening) stopListening();
     else startListening(lang.voiceCode);
   };
 
-  const onCropPress = (cropKey: string, query: string) => {
-    void fetchAdvisory(`${query} mandi price today`, cropKey);
+  const onCropPress = (query: string) => {
+    void sendMessage(`${query} mandi price today`);
   };
 
   const onTypedSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const q = typedQuery.trim();
-    if (!q) return;
-    void fetchAdvisory(q, detectCropFromText(q));
-    setTypedQuery('');
-  };
-
-  const onPlayPress = () => {
-    if (advisory) speak(advisory.spokenAdvice, lang.voiceCode);
+    const text = typedInput.trim();
+    if (!text) return;
+    setTypedInput('');
+    void sendMessage(text);
   };
 
   const onLanguageSwitch = (id: UiLanguage) => {
     setLangId(id);
-    setAdvisory(null);
-    setPredictions(null);
-    setError(null);
+    setMessages([]);
+    setTypingId(null);
+    setTypedChars(0);
+    sentTranscriptRef.current = '';
   };
 
-  const actionMeta = advisory ? ACTION_META[advisory.action] : null;
-
-  // ---- Render -------------------------------------------------------------
+  // ---- Render ---------------------------------------------------------------
   return (
     <div className="app-shell">
-      <main className="app-main">
+      <main className="app-main chat-app-main">
         {/* Header */}
         <header className="card header-card">
           <div className="header-row">
             <div>
               <h1 className="wordmark font-display">
-                <span className="wordmark-crop">🌾 AgriChart</span>{' '}
-                <span className="wordmark-ai">AI</span>
+                <span className="wordmark-crop">🌾 AgriChart</span> <span className="wordmark-ai">AI</span>
               </h1>
               <div className="powered-by">{t.poweredBy}</div>
             </div>
-            <button
-              onClick={() => setAdvancedMode((v) => !v)}
-              className={`mode-toggle${advancedMode ? ' is-active' : ''}`}
-            >
-              {advancedMode ? t.simple : t.advanced}
-            </button>
           </div>
 
           <div role="group" aria-label="Language" className="lang-row">
@@ -486,177 +330,92 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Hero */}
-        <section className="card hero-card">
-          <h2 className="hero-question">{t.askAbout}</h2>
+        {/* Chat thread */}
+        <div className="chat-scroll" ref={scrollRef} aria-live="polite">
+          {messages.map((m) => {
+            const isTypingThis = m.id === typingId;
+            const shown = isTypingThis ? m.text.slice(0, typedChars) : m.text;
+            return (
+              <div key={m.id} className={`chat-row chat-row-${m.sender}`}>
+                {m.sender === 'assistant' && <span className="chat-avatar">🌾</span>}
+                <div className={`chat-bubble chat-bubble-${m.sender}`}>
+                  <p className="chat-bubble-text">
+                    {shown}
+                    {isTypingThis && <span className="typing-cursor" aria-hidden="true" />}
+                  </p>
+                  {m.sender === 'assistant' && !isTypingThis && (
+                    <button
+                      type="button"
+                      className="chat-replay-btn"
+                      aria-label={t.replay}
+                      onClick={() => speak(m.text, lang.voiceCode)}
+                    >
+                      🔊
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
 
-          <div className={`mic-wrap${isListening ? ' mic-listening-ring' : ''}`}>
-            <button
-              onClick={onMicPress}
-              disabled={!supported}
-              aria-label={isListening ? t.listening : t.tapToSpeak}
-              className={`mic-btn${isListening ? ' is-listening' : ''}`}
-            >
-              🎤
-            </button>
-          </div>
-
-          <div className={`mic-status${isListening ? ' is-listening' : ''}`}>
-            {!supported ? t.noVoice : isListening ? t.listening : t.tapToSpeak}
-          </div>
-
-          {/* Echo back what was heard so the farmer can confirm it before
-              the advisory arrives — live while listening, held afterward. */}
-          {(isListening || transcript) && (
-            <div aria-live="polite" className="transcript-block">
-              <div className="transcript-label">{t.youSaid}</div>
-              <div className={`transcript-text${transcript ? ' has-text' : ''}`}>{transcript || '…'}</div>
+          {isThinking && (
+            <div className="chat-row chat-row-assistant">
+              <span className="chat-avatar">🌾</span>
+              <div className="chat-bubble chat-bubble-assistant chat-bubble-thinking">
+                <span className="thinking-dot" />
+                <span className="thinking-dot" />
+                <span className="thinking-dot" />
+              </div>
             </div>
           )}
+        </div>
 
-          {/* Typed fallback — shown only when voice genuinely isn't working
-              (unsupported browser, or the last recognition attempt errored),
-              so it doesn't clutter the primary voice-first flow when voice
-              is working fine. Submits through the exact same fetchAdvisory
-              path a spoken query or a crop tap would. */}
-          {(!supported || voiceError) && (
-            <form className="type-fallback" onSubmit={onTypedSubmit}>
-              <label className="type-fallback-label" htmlFor="typed-query">
-                {t.typeInstead}
-              </label>
-              <div className="type-fallback-row">
-                <input
-                  id="typed-query"
-                  type="text"
-                  value={typedQuery}
-                  onChange={(e) => setTypedQuery(e.target.value)}
-                  placeholder={t.typePlaceholder}
-                  className="type-fallback-input"
-                />
-                <button type="submit" className="type-fallback-submit">
-                  {t.send}
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-
-        {/* Crop quick-check grid */}
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* Crop quick-insert shortcuts */}
+        <div className="crop-shortcuts-wrap">
           <div className="section-label">{t.checkPrice}</div>
-          <div className="crop-grid">
-            {CROPS.map((crop) => {
-              const active = activeCrop === crop.key && (loadingAdvisory || advisory !== null);
-              return (
-                <button
-                  key={crop.key}
-                  onClick={() => onCropPress(crop.key, crop.query)}
-                  className={`crop-card${active ? ' is-active' : ''}`}
-                >
-                  <span className="crop-icon">{crop.icon}</span>
-                  <span className="crop-name">{crop.names[lang.id]}</span>
-                </button>
-              );
-            })}
+          <div className="crop-shortcuts">
+            {CROPS.map((crop) => (
+              <button key={crop.key} onClick={() => onCropPress(crop.query)} className="crop-chip">
+                <span className="crop-chip-icon">{crop.icon}</span>
+                <span className="crop-chip-name">{crop.names[lang.id]}</span>
+              </button>
+            ))}
           </div>
-        </section>
+        </div>
 
-        {/* Loading state */}
-        {loadingAdvisory && (
-          <div className="card status-card is-loading animate-enter shimmer">{t.loading}</div>
+        {/* Live "you said" preview while listening — becomes a real chat
+            bubble once recognition ends, so it only shows during capture. */}
+        {isListening && (
+          <div aria-live="polite" className="listening-preview">
+            <span className="listening-preview-dot" />
+            {transcript || t.listening}
+          </div>
         )}
-        {error && !loadingAdvisory && (
-          <div className="card status-card is-error animate-enter">{error}</div>
-        )}
+        {!supported && <div className="no-voice-note">{t.noVoice}</div>}
 
-        {/* Advisory ticket */}
-        {advisory && actionMeta && !loadingAdvisory && (
-          <section
-            className="card ticket animate-enter"
-            aria-live="polite"
-            style={{ borderColor: actionMeta.color }}
+        {/* Input bar — always visible, both entry points side by side. */}
+        <form className="chat-inputbar" onSubmit={onTypedSubmit}>
+          <button
+            type="button"
+            onClick={onMicPress}
+            disabled={!supported}
+            aria-label={isListening ? t.listening : t.tapToSpeak}
+            className={`chat-mic-btn${isListening ? ' is-listening' : ''}`}
           >
-            <div className="verdict-stamp" style={{ color: actionMeta.color }}>
-              {actionMeta.labels[lang.id]}
-            </div>
-
-            <p className="ticket-advice">{advisory.spokenAdvice}</p>
-
-            <div className="ticket-stats">
-              <div className="ticket-stat">
-                <div className="ticket-stat-label">{t.bestMandi}</div>
-                <div className="ticket-stat-value">{advisory.recommendedMandi}</div>
-              </div>
-              <div className="ticket-stat">
-                <div className="ticket-stat-label">{t.priceGap}</div>
-                <div className="ticket-stat-value is-accent">₹{advisory.priceDifference}</div>
-              </div>
-            </div>
-
-            <button
-              onClick={onPlayPress}
-              className={`play-btn${isSpeaking ? ' is-playing' : ''}`}
-            >
-              <span style={{ fontSize: 24 }}>{isSpeaking ? '🔊' : '▶️'}</span>
-              {isSpeaking ? t.playing : t.play}
-            </button>
-          </section>
-        )}
-
-        {/* Advanced mode: predictions */}
-        {advancedMode && (
-          <section className="animate-enter" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="predictions-title">{t.predictionsTitle}</div>
-
-            {loadingPredictions && (
-              <div className="card status-card shimmer" style={{ color: 'var(--muted)' }}>
-                {t.loading}
-              </div>
-            )}
-
-            {!loadingPredictions && predictions && (
-              <div className="predictions-grid">
-                {predictions.map((p) => {
-                  const trend = TREND_META[p.trend] ?? TREND_META.STABLE;
-                  const actionColor = ACTION_META[p.action]?.color ?? 'var(--ink)';
-                  return (
-                    <div key={p.crop} className="card prediction-card" style={{ borderLeftColor: trend.color }}>
-                      <div className="prediction-head">
-                        <span className="prediction-crop">{p.crop}</span>
-                        <span className="prediction-trend" style={{ color: trend.color }}>
-                          {trend.icon} {t[TREND_LABEL_KEY[p.trend]]}
-                        </span>
-                      </div>
-
-                      <div className="prediction-row">
-                        {t.predictedRange}: <strong>{p.predictedPriceRange}</strong>
-                      </div>
-
-                      <div className="prediction-row">
-                        {t.confidence}:
-                        <span className="confidence-track">
-                          <span
-                            className="confidence-fill"
-                            style={{ width: `${p.confidence}%`, background: trend.color }}
-                          />
-                        </span>
-                        <strong style={{ marginLeft: 8 }}>{p.confidence}%</strong>
-                      </div>
-
-                      <div className="prediction-row">
-                        {t.why}: <span style={{ color: 'var(--ink)' }}>{p.reasoning}</span>
-                      </div>
-
-                      <div className="prediction-action" style={{ color: actionColor }}>
-                        {ACTION_META[p.action]?.labels[lang.id] ?? p.action}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
+            🎤
+          </button>
+          <input
+            type="text"
+            value={typedInput}
+            onChange={(e) => setTypedInput(e.target.value)}
+            placeholder={t.chatPlaceholder}
+            className="chat-text-input"
+            disabled={isThinking}
+          />
+          <button type="submit" className="chat-send-btn" disabled={isThinking || !typedInput.trim()}>
+            {t.send}
+          </button>
+        </form>
       </main>
     </div>
   );

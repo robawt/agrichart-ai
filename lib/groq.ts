@@ -18,7 +18,7 @@ export const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const LLM_TIMEOUT_MS = 15_000;
 
 export interface GroqMessage {
-  role: 'system' | 'user';
+  role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
@@ -29,11 +29,17 @@ export function getGroqApiKey(): string {
 /**
  * Call Groq chat completions and return the raw text content.
  * Throws on network error, non-2xx, or malformed response.
+ *
+ * `responseFormat` defaults to 'json_object' to preserve the existing
+ * advisory/predictions callers unchanged — pass 'text' for free-form
+ * conversational replies (chat), where forcing JSON would make the model
+ * wrap a sentence in braces instead of just writing it.
  */
 export async function callGroq(
   apiKey: string,
   messages: GroqMessage[],
   maxTokens = 1024,
+  responseFormat: 'json_object' | 'text' = 'json_object',
 ): Promise<string> {
   const res = await fetch(GROQ_URL, {
     method: 'POST',
@@ -44,13 +50,13 @@ export async function callGroq(
     body: JSON.stringify({
       model: GROQ_MODEL,
       messages,
-      response_format: { type: 'json_object' },
+      response_format: { type: responseFormat },
       max_completion_tokens: maxTokens,
       temperature: 0.4,
       // gpt-oss is a reasoning model; keep effort low (this task is simple
-      // classification/formatting, not multi-step reasoning) and hide
-      // reasoning tokens so `content` is clean JSON, not chain-of-thought
-      // text followed by JSON.
+      // classification/formatting/conversation, not multi-step reasoning)
+      // and hide reasoning tokens so `content` is clean output, not
+      // chain-of-thought text followed by the actual answer.
       reasoning_effort: 'low',
       reasoning_format: 'hidden',
       stream: false,
