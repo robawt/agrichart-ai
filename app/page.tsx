@@ -6,13 +6,20 @@
  * Voice-first, high-contrast, single-screen flow for semi-literate users:
  *   1. Pick a language (big toggle, always visible).
  *   2. Tap the giant mic and ask, OR tap a crop card (no typing needed).
- *   3. Read/hear the advisory: traffic-light badge + spoken advice.
+ *   3. Read/hear the advisory: traffic-light stamp + spoken advice.
  *
- * Data source: POST /api/advisory (always HTTP 200 with a valid advisory;
- * see app/api/advisory/route.ts). Voice I/O: hooks/useVoice.ts.
+ * Advanced mode adds per-crop price predictions (RISING/FALLING/STABLE)
+ * fetched from /api/predictions.
+ *
+ * Data source: POST /api/advisory (always HTTP 200 with a valid advisory).
+ * Voice I/O: hooks/useVoice.ts.
+ *
+ * Styling lives in app/globals.css as named classes (see .ticket,
+ * .verdict-stamp, .crop-card, etc.) — only genuinely per-item dynamic
+ * values (an action's colour, a confidence bar's width) are set inline.
  */
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useVoice, type VoiceLanguageCode } from '../hooks/useVoice';
 
 // ---------------------------------------------------------------------------
@@ -25,7 +32,6 @@ const LANGUAGES: Array<{
   id: UiLanguage;
   label: string;
   voiceCode: VoiceLanguageCode;
-  /** Matches the names app/api/advisory/route.ts expects. */
   apiName: string;
 }> = [
   { id: 'en', label: 'English', voiceCode: 'en-IN', apiName: 'English' },
@@ -48,59 +54,109 @@ const STRINGS: Record<
     priceGap: string;
     noVoice: string;
     retry: string;
+    advanced: string;
+    simple: string;
+    predictionsTitle: string;
+    trendRising: string;
+    trendFalling: string;
+    trendStable: string;
+    confidence: string;
+    predictedRange: string;
+    why: string;
+    poweredBy: string;
   }
 > = {
   en: {
     tapToSpeak: 'Tap & speak',
     listening: 'Listening…',
     askAbout: 'Ask about any crop price',
-    checkPrice: 'Check price — tap a crop',
+    checkPrice: 'Quick price check',
     loading: 'Thinking…',
-    play: 'PLAY',
-    playing: 'PLAYING…',
+    play: 'Play advice',
+    playing: 'Playing…',
     bestMandi: 'Best mandi',
     priceGap: 'Extra you earn',
-    noVoice: 'Voice not supported on this browser — tap a crop below instead.',
+    noVoice: 'Voice not supported — tap a crop below.',
     retry: 'Something went wrong. Please try again.',
+    advanced: 'Advanced',
+    simple: 'Simple',
+    predictionsTitle: 'AI market outlook',
+    trendRising: 'RISING',
+    trendFalling: 'FALLING',
+    trendStable: 'STABLE',
+    confidence: 'Confidence',
+    predictedRange: 'Expected price',
+    why: 'Why',
+    poweredBy: 'Powered by DeepSeek AI',
   },
   hi: {
     tapToSpeak: 'दबाएँ और बोलें',
     listening: 'सुन रहे हैं…',
     askAbout: 'किसी भी फसल का भाव पूछें',
-    checkPrice: 'भाव देखें — फसल दबाएँ',
+    checkPrice: 'तेज़ भाव ज़ानें',
     loading: 'सोच रहे हैं…',
     play: 'सुनें',
-    playing: 'सुनाया जा रहा है…',
+    playing: 'सुना रहा है…',
     bestMandi: 'सबसे अच्छी मंडी',
     priceGap: 'ज़्यादा कमाई',
-    noVoice: 'इस ब्राउज़र में आवाज़ नहीं चलती — नीचे फसल दबाएँ।',
+    noVoice: 'आवाज़ नहीं — नीचे फसल दबाएँ।',
     retry: 'कुछ गड़बड़ हुई। फिर कोशिश करें।',
+    advanced: 'विस्तृत',
+    simple: 'सादा',
+    predictionsTitle: 'AI बाज़ार अनुमान',
+    trendRising: 'बढ़ेगा',
+    trendFalling: 'घटेगा',
+    trendStable: 'थिराव',
+    confidence: 'विश्वास',
+    predictedRange: 'अनुमानित दाम',
+    why: 'क्यों',
+    poweredBy: 'DeepSeek AI से संचालित',
   },
   te: {
     tapToSpeak: 'నొక్కి మాట్లాడండి',
     listening: 'వింటున్నాం…',
     askAbout: 'ఏ పంట ధరైనా అడగండి',
-    checkPrice: 'ధర చూడండి — పంట నొక్కండి',
+    checkPrice: 'త్వరిత ధర చూడండి',
     loading: 'ఆలోచిస్తున్నాం…',
     play: 'వినండి',
     playing: 'వినిపిస్తున్నాం…',
     bestMandi: 'ఉత్తమ మార్కెట్',
     priceGap: 'అదనపు లాభం',
-    noVoice: 'ఈ బ్రౌజర్‌లో వాయిస్ పనిచేయదు — కింద పంట నొక్కండి.',
+    noVoice: 'వాయిస్ పనిచేయదు — కింద పంట నొక్కండి.',
     retry: 'ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.',
+    advanced: 'అడ్వాంస్డ్',
+    simple: 'సింపిల్',
+    predictionsTitle: 'AI మార్కెట్ ఆవకాశం',
+    trendRising: 'పెరుగుతుంది',
+    trendFalling: 'తగ్గుతుంది',
+    trendStable: 'మార్పు లేదు',
+    confidence: 'నమ్మకం',
+    predictedRange: 'అనుమానిత ధర',
+    why: 'ఎందుకు',
+    poweredBy: 'DeepSeek AI ద్వారా నడిపే అవకాశం',
   },
   ta: {
     tapToSpeak: 'தட்டி பேசுங்கள்',
     listening: 'கேட்கிறது…',
     askAbout: 'எந்த பயிர் விலையும் கேளுங்கள்',
-    checkPrice: 'விலை பார்க்க — பயிரை தட்டுங்கள்',
+    checkPrice: 'சீக்கிர விலை',
     loading: 'யோசிக்கிறது…',
     play: 'கேளுங்கள்',
     playing: 'ஒலிக்கிறது…',
     bestMandi: 'சிறந்த சந்தை',
-    priceGap: 'கூடுதல் வருவாய்',
-    noVoice: 'இந்த உலாவியில் குரல் இல்லை — கீழே பயிரை தட்டுங்கள்.',
+    priceGap: 'கூடுதல் வருமானம்',
+    noVoice: 'குரல் இல்லை — கீழே பயிரை தட்டுங்கள்.',
     retry: 'ஏதோ தவறு. மீண்டும் முயற்சிக்கவும்.',
+    advanced: 'மேம்பட்ட',
+    simple: 'இருந்த',
+    predictionsTitle: 'AI சந்தேக கண்டுப்பு',
+    trendRising: 'எழுந்துகொண்டு',
+    trendFalling: 'குறையும்',
+    trendStable: 'ஒரே மாதிரி',
+    confidence: 'ஹேர்வை',
+    predictedRange: 'கணிக்கை விலை',
+    why: 'என்ன',
+    poweredBy: 'DeepSeek AI மூலம் செயல்படுகிறது',
   },
 };
 
@@ -126,6 +182,7 @@ const CROPS: Array<{
 // ---------------------------------------------------------------------------
 
 type AdvisoryAction = 'SELL_NOW' | 'HOLD' | 'TRANSPORT';
+type Trend = 'RISING' | 'FALLING' | 'STABLE';
 
 interface AdvisoryResult {
   recommendedMandi: string;
@@ -134,37 +191,40 @@ interface AdvisoryResult {
   spokenAdvice: string;
 }
 
-const ACTION_META: Record<
-  AdvisoryAction,
-  { color: string; textColor: string; labels: Record<UiLanguage, string> }
-> = {
+interface CropPrediction {
+  crop: string;
+  trend: Trend;
+  confidence: number;
+  predictedPriceRange: string;
+  reasoning: string;
+  action: AdvisoryAction;
+}
+
+const ACTION_META: Record<AdvisoryAction, { color: string; labels: Record<UiLanguage, string> }> = {
   SELL_NOW: {
-    color: '#22c55e', // green — go
-    textColor: '#062b14',
+    color: 'var(--harvest)',
     labels: { en: 'SELL NOW', hi: 'अभी बेचें', te: 'ఇప్పుడే అమ్మండి', ta: 'இப்போது விற்கவும்' },
   },
   HOLD: {
-    color: '#eab308', // yellow — wait
-    textColor: '#3a2c00',
+    color: 'var(--marigold)',
     labels: { en: 'HOLD', hi: 'रुकें', te: 'ఆపండి', ta: 'காத்திருங்கள்' },
   },
   TRANSPORT: {
-    color: '#ef4444', // red — don't sell here / low price locally
-    textColor: '#3d0a0a',
+    color: 'var(--vermilion)',
     labels: { en: 'OTHER MANDI', hi: 'दूसरी मंडी', te: 'మరో మార్కెట్', ta: 'வேறு சந்தை' },
   },
 };
 
-// ---------------------------------------------------------------------------
-// Shared styles (all touch targets >= 64px tall)
-// ---------------------------------------------------------------------------
+const TREND_LABEL_KEY: Record<Trend, 'trendRising' | 'trendFalling' | 'trendStable'> = {
+  RISING: 'trendRising',
+  FALLING: 'trendFalling',
+  STABLE: 'trendStable',
+};
 
-const BIG_BUTTON: CSSProperties = {
-  minHeight: 72,
-  borderRadius: 18,
-  fontSize: 22,
-  fontWeight: 800,
-  letterSpacing: 0.5,
+const TREND_META: Record<Trend, { color: string; icon: string }> = {
+  RISING: { color: 'var(--harvest)', icon: '↗️' },
+  FALLING: { color: 'var(--vermilion)', icon: '↘️' },
+  STABLE: { color: 'var(--marigold)', icon: '→' },
 };
 
 // ---------------------------------------------------------------------------
@@ -173,8 +233,11 @@ const BIG_BUTTON: CSSProperties = {
 
 export default function HomePage() {
   const [langId, setLangId] = useState<UiLanguage>('hi');
+  const [advancedMode, setAdvancedMode] = useState(false);
   const [advisory, setAdvisory] = useState<AdvisoryResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [predictions, setPredictions] = useState<CropPrediction[] | null>(null);
+  const [loadingAdvisory, setLoadingAdvisory] = useState(false);
+  const [loadingPredictions, setLoadingPredictions] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeCrop, setActiveCrop] = useState<string | null>(null);
 
@@ -191,18 +254,14 @@ export default function HomePage() {
   const lang = LANGUAGES.find((l) => l.id === langId) ?? LANGUAGES[0];
   const t = STRINGS[lang.id];
 
-  // ---- Advisory fetch (route never 500s; guard anyway) --------------------
-  // Dedupe ref for the voice auto-send effect; reset on failure so the
-  // farmer can retry by repeating the same phrase.
+  // ---- Advisory fetch -----------------------------------------------------
   const sentTranscriptRef = useRef('');
-  // Serializes fetches: a second trigger while one is in flight is ignored
-  // (prevents last-resolved-wins races between voice and crop taps).
   const inFlightRef = useRef(false);
   const fetchAdvisory = useCallback(
     async (query: string, cropKey: string | null) => {
       if (inFlightRef.current) return;
       inFlightRef.current = true;
-      setLoading(true);
+      setLoadingAdvisory(true);
       setError(null);
       setActiveCrop(cropKey);
       try {
@@ -226,16 +285,43 @@ export default function HomePage() {
       } catch {
         setAdvisory(null);
         setError(t.retry);
-        sentTranscriptRef.current = ''; // allow spoken retry of the same phrase
+        sentTranscriptRef.current = '';
       } finally {
         inFlightRef.current = false;
-        setLoading(false);
+        setLoadingAdvisory(false);
       }
     },
     [lang.apiName, t.retry],
   );
 
-  // ---- Auto-send when a voice session ends with text ----------------------
+  // ---- Predictions fetch (advanced mode) ----------------------------------
+  const fetchPredictions = useCallback(async () => {
+    setLoadingPredictions(true);
+    try {
+      const res = await fetch('/api/predictions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: lang.apiName }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { predictions?: CropPrediction[] };
+      if (!Array.isArray(data.predictions)) throw new Error('malformed predictions payload');
+      setPredictions(data.predictions);
+    } catch {
+      setPredictions(null);
+    } finally {
+      setLoadingPredictions(false);
+    }
+  }, [lang.apiName]);
+
+  // Auto-fetch predictions when entering advanced mode.
+  useEffect(() => {
+    if (advancedMode && predictions === null) {
+      void fetchPredictions();
+    }
+  }, [advancedMode, predictions, fetchPredictions]);
+
+  // ---- Auto-send voice transcript -----------------------------------------
   useEffect(() => {
     if (isListening) return;
     const said = transcript.trim();
@@ -248,11 +334,8 @@ export default function HomePage() {
   // ---- Handlers -----------------------------------------------------------
   const onMicPress = () => {
     if (!supported) return;
-    if (isListening) {
-      stopListening();
-    } else {
-      startListening(lang.voiceCode);
-    }
+    if (isListening) stopListening();
+    else startListening(lang.voiceCode);
   };
 
   const onCropPress = (cropKey: string, query: string) => {
@@ -263,223 +346,195 @@ export default function HomePage() {
     if (advisory) speak(advisory.spokenAdvice, lang.voiceCode);
   };
 
+  const onLanguageSwitch = (id: UiLanguage) => {
+    setLangId(id);
+    setAdvisory(null);
+    setPredictions(null);
+    setError(null);
+  };
+
   const actionMeta = advisory ? ACTION_META[advisory.action] : null;
 
   // ---- Render -------------------------------------------------------------
   return (
-    <main
-      style={{
-        maxWidth: 720,
-        margin: '0 auto',
-        padding: '16px 16px 48px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 24,
-      }}
-    >
-      {/* Header: app name + language switcher */}
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h1 style={{ fontSize: 30, fontWeight: 900, color: '#facc15' }}>
-          🌾 AgriChart AI
-        </h1>
-        <div role="group" aria-label="Language" style={{ display: 'flex', gap: 8 }}>
-          {LANGUAGES.map((l) => {
-            const active = l.id === langId;
-            return (
-              <button
-                key={l.id}
-                onClick={() => {
-                  setLangId(l.id);
-                  setAdvisory(null); // stale advisory is in the old language
-                  setError(null);
-                }}
-                aria-pressed={active}
-                style={{
-                  ...BIG_BUTTON,
-                  flex: 1,
-                  minHeight: 64,
-                  fontSize: 19,
-                  background: active ? '#facc15' : '#1c2420',
-                  color: active ? '#111' : '#f5f5f0',
-                  border: active ? '3px solid #facc15' : '3px solid #3a4a42',
-                }}
-              >
-                {l.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      {/* Hero: giant mic + live transcript */}
-      <section
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 16,
-          background: '#111814',
-          border: '3px solid #2c3a33',
-          borderRadius: 24,
-          padding: '28px 16px',
-        }}
-      >
-        <button
-          onClick={onMicPress}
-          disabled={!supported}
-          aria-label={isListening ? t.listening : t.tapToSpeak}
-          className={isListening ? 'mic-listening' : undefined}
-          style={{
-            width: 160,
-            height: 160,
-            borderRadius: '50%',
-            fontSize: 72,
-            lineHeight: 1,
-            background: !supported ? '#3a4a42' : isListening ? '#ef4444' : '#22c55e',
-            color: '#fff',
-            boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
-          }}
-        >
-          🎤
-        </button>
-        <div style={{ fontSize: 24, fontWeight: 800, color: isListening ? '#ef4444' : '#facc15' }}>
-          {!supported ? t.noVoice : isListening ? t.listening : t.tapToSpeak}
-        </div>
-        <div
-          aria-live="polite"
-          style={{
-            minHeight: 40,
-            fontSize: 26,
-            fontWeight: 700,
-            textAlign: 'center',
-            color: '#f5f5f0',
-          }}
-        >
-          {transcript || (supported ? t.askAbout : '')}
-        </div>
-      </section>
-
-      {/* Crop quick-check grid */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ fontSize: 24, fontWeight: 900, color: '#facc15' }}>{t.checkPrice}</h2>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-            gap: 12,
-          }}
-        >
-          {CROPS.map((crop) => {
-            const active = activeCrop === crop.key && (loading || advisory !== null);
-            return (
-              <button
-                key={crop.key}
-                onClick={() => onCropPress(crop.key, crop.query)}
-                style={{
-                  ...BIG_BUTTON,
-                  minHeight: 120,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  background: active ? '#274035' : '#1c2420',
-                  color: '#f5f5f0',
-                  border: active ? '3px solid #22c55e' : '3px solid #3a4a42',
-                }}
-              >
-                <span style={{ fontSize: 48, lineHeight: 1 }}>{crop.icon}</span>
-                <span style={{ fontSize: 20, fontWeight: 800 }}>{crop.names[lang.id]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Status line */}
-      {loading && (
-        <div style={{ fontSize: 26, fontWeight: 800, color: '#facc15', textAlign: 'center' }}>
-          {t.loading}
-        </div>
-      )}
-      {error && (
-        <div style={{ fontSize: 22, fontWeight: 700, color: '#ef4444', textAlign: 'center' }}>
-          {error}
-        </div>
-      )}
-
-      {/* Advisory card: traffic light + advice + play */}
-      {advisory && actionMeta && !loading && (
-        <section
-          aria-live="polite"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 18,
-            background: '#111814',
-            border: `4px solid ${actionMeta.color}`,
-            borderRadius: 24,
-            padding: '24px 16px',
-          }}
-        >
-          <div
-            className="badge-active"
-            style={{
-              width: 120,
-              height: 120,
-              borderRadius: '50%',
-              background: actionMeta.color,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              padding: 8,
-              color: actionMeta.textColor,
-              fontSize: 20,
-              fontWeight: 900,
-              lineHeight: 1.15,
-              boxShadow: `0 0 32px ${actionMeta.color}`,
-            }}
-          >
-            {actionMeta.labels[lang.id]}
+    <div className="app-shell">
+      <main className="app-main">
+        {/* Header */}
+        <header className="card header-card">
+          <div className="header-row">
+            <div>
+              <h1 className="wordmark font-display">
+                <span className="wordmark-crop">🌾 AgriChart</span>{' '}
+                <span className="wordmark-ai">AI</span>
+              </h1>
+              <div className="powered-by">{t.poweredBy}</div>
+            </div>
+            <button
+              onClick={() => setAdvancedMode((v) => !v)}
+              className={`mode-toggle${advancedMode ? ' is-active' : ''}`}
+            >
+              {advancedMode ? t.simple : t.advanced}
+            </button>
           </div>
 
-          <p style={{ fontSize: 26, fontWeight: 700, textAlign: 'center', lineHeight: 1.4 }}>
-            {advisory.spokenAdvice}
-          </p>
+          <div role="group" aria-label="Language" className="lang-row">
+            {LANGUAGES.map((l) => {
+              const active = l.id === langId;
+              return (
+                <button
+                  key={l.id}
+                  onClick={() => onLanguageSwitch(l.id)}
+                  aria-pressed={active}
+                  className={`lang-btn${active ? ' is-active' : ''}`}
+                >
+                  {l.label}
+                </button>
+              );
+            })}
+          </div>
+        </header>
 
-          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 16, color: '#9fb3a8' }}>{t.bestMandi}</div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{advisory.recommendedMandi}</div>
+        {/* Hero */}
+        <section className="card hero-card">
+          <h2 className="hero-question">{t.askAbout}</h2>
+
+          <div className={`mic-wrap${isListening ? ' mic-listening-ring' : ''}`}>
+            <button
+              onClick={onMicPress}
+              disabled={!supported}
+              aria-label={isListening ? t.listening : t.tapToSpeak}
+              className={`mic-btn${isListening ? ' is-listening' : ''}`}
+            >
+              🎤
+            </button>
+          </div>
+
+          <div className={`mic-status${isListening ? ' is-listening' : ''}`}>
+            {!supported ? t.noVoice : isListening ? t.listening : t.tapToSpeak}
+          </div>
+
+          <div aria-live="polite" className={`transcript${transcript ? ' has-text' : ''}`}>
+            {transcript || (supported ? t.askAbout : '')}
+          </div>
+        </section>
+
+        {/* Crop quick-check grid */}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="section-label">{t.checkPrice}</div>
+          <div className="crop-grid">
+            {CROPS.map((crop) => {
+              const active = activeCrop === crop.key && (loadingAdvisory || advisory !== null);
+              return (
+                <button
+                  key={crop.key}
+                  onClick={() => onCropPress(crop.key, crop.query)}
+                  className={`crop-card${active ? ' is-active' : ''}`}
+                >
+                  <span className="crop-icon">{crop.icon}</span>
+                  <span className="crop-name">{crop.names[lang.id]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Loading state */}
+        {loadingAdvisory && (
+          <div className="card status-card is-loading animate-enter shimmer">{t.loading}</div>
+        )}
+        {error && !loadingAdvisory && (
+          <div className="card status-card is-error animate-enter">{error}</div>
+        )}
+
+        {/* Advisory ticket */}
+        {advisory && actionMeta && !loadingAdvisory && (
+          <section
+            className="card ticket animate-enter"
+            aria-live="polite"
+            style={{ borderColor: actionMeta.color }}
+          >
+            <div className="verdict-stamp" style={{ color: actionMeta.color }}>
+              {actionMeta.labels[lang.id]}
             </div>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 16, color: '#9fb3a8' }}>{t.priceGap}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#22c55e' }}>
-                ₹{advisory.priceDifference}
+
+            <p className="ticket-advice">{advisory.spokenAdvice}</p>
+
+            <div className="ticket-stats">
+              <div className="ticket-stat">
+                <div className="ticket-stat-label">{t.bestMandi}</div>
+                <div className="ticket-stat-value">{advisory.recommendedMandi}</div>
+              </div>
+              <div className="ticket-stat">
+                <div className="ticket-stat-label">{t.priceGap}</div>
+                <div className="ticket-stat-value is-accent">₹{advisory.priceDifference}</div>
               </div>
             </div>
-          </div>
 
-          <button
-            onClick={onPlayPress}
-            style={{
-              ...BIG_BUTTON,
-              minWidth: 220,
-              background: isSpeaking ? '#eab308' : '#facc15',
-              color: '#111',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-            }}
-          >
-            <span style={{ fontSize: 30 }}>{isSpeaking ? '🔊' : '▶️'}</span>
-            {isSpeaking ? t.playing : t.play}
-          </button>
-        </section>
-      )}
-    </main>
+            <button
+              onClick={onPlayPress}
+              className={`play-btn${isSpeaking ? ' is-playing' : ''}`}
+            >
+              <span style={{ fontSize: 24 }}>{isSpeaking ? '🔊' : '▶️'}</span>
+              {isSpeaking ? t.playing : t.play}
+            </button>
+          </section>
+        )}
+
+        {/* Advanced mode: predictions */}
+        {advancedMode && (
+          <section className="animate-enter" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="predictions-title">{t.predictionsTitle}</div>
+
+            {loadingPredictions && (
+              <div className="card status-card shimmer" style={{ color: 'var(--muted)' }}>
+                {t.loading}
+              </div>
+            )}
+
+            {!loadingPredictions && predictions && (
+              <div className="predictions-grid">
+                {predictions.map((p) => {
+                  const trend = TREND_META[p.trend] ?? TREND_META.STABLE;
+                  const actionColor = ACTION_META[p.action]?.color ?? 'var(--ink)';
+                  return (
+                    <div key={p.crop} className="card prediction-card" style={{ borderLeftColor: trend.color }}>
+                      <div className="prediction-head">
+                        <span className="prediction-crop">{p.crop}</span>
+                        <span className="prediction-trend" style={{ color: trend.color }}>
+                          {trend.icon} {t[TREND_LABEL_KEY[p.trend]]}
+                        </span>
+                      </div>
+
+                      <div className="prediction-row">
+                        {t.predictedRange}: <strong>{p.predictedPriceRange}</strong>
+                      </div>
+
+                      <div className="prediction-row">
+                        {t.confidence}:
+                        <span className="confidence-track">
+                          <span
+                            className="confidence-fill"
+                            style={{ width: `${p.confidence}%`, background: trend.color }}
+                          />
+                        </span>
+                        <strong style={{ marginLeft: 8 }}>{p.confidence}%</strong>
+                      </div>
+
+                      <div className="prediction-row">
+                        {t.why}: <span style={{ color: 'var(--ink)' }}>{p.reasoning}</span>
+                      </div>
+
+                      <div className="prediction-action" style={{ color: actionColor }}>
+                        {ACTION_META[p.action]?.labels[lang.id] ?? p.action}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
   );
 }

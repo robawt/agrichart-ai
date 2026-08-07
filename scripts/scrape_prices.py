@@ -5,7 +5,8 @@ AgriChart AI - Agmarknet price scraper.
 Fetches daily modal commodity prices from data.gov.in (Agmarknet resource
 9ef84268-d588-465a-a308-a864a43d0070), upserts them into prisma/dev.db
 (SQLite, Prisma schema) and concurrently dumps a fresh JSON copy to
-public/mandi_prices_fallback.json for the zero-latency fallback path.
+data/mandi_prices_fallback.json for the zero-latency fallback path.
+(Deliberately not under public/ — see lib/marketData.ts for why.)
 
 Resilience contract: this script NEVER crashes the pipeline. If the remote
 API is unreachable, the API key is missing, or the response is malformed,
@@ -34,7 +35,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "prisma" / "dev.db"
-FALLBACK_JSON = ROOT / "public" / "mandi_prices_fallback.json"
+FALLBACK_JSON = ROOT / "data" / "mandi_prices_fallback.json"
 
 RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070"  # Agmarknet daily prices
 API_URL = f"https://api.data.gov.in/resource/{RESOURCE_ID}"

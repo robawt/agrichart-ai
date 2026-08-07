@@ -28,14 +28,14 @@ language (Hindi, Telugu, Tamil, English).
 - `types/agri.ts` — domain interfaces + MarketAdvisory (action enum:
   SELL_NOW | HOLD | TRANSPORT)
 - `lib/marketData.ts` — `getLatestMarketPrices(commodity?, district?)`.
-  Prisma-first; on throw OR empty result serves `public/mandi_prices_fallback.json`.
+  Prisma-first; on throw OR empty result serves `data/mandi_prices_fallback.json`.
   NEVER rejects. Filters are title-cased before querying.
 - `scripts/scrape_prices.py` — data.gov.in (Agmarknet) fetch → upsert into
   dev.db → atomic dump of fallback JSON. Degrades gracefully at every stage.
 - `app/api/advisory/route.ts` — POST { query, location?, language } → Gemini
   structured output (responseSchema) → advisory JSON; static language-aware
   fallback on any failure. 400 only for malformed bodies.
-- `public/mandi_prices_fallback.json` — generated artifact (committed; its
+- `data/mandi_prices_fallback.json` — generated artifact (committed; its
   `generatedAt` timestamp churns on every scraper run)
 - `prisma/verify.ts`, `scripts/test-marketdata.ts` — manual smoke scripts
 

@@ -17,12 +17,39 @@ import path from 'node:path';
 import type { DailyPrice, Mandi, Commodity } from '../types/agri';
 
 // Reuse a single client across hot reloads / repeated calls.
-const globalForPrisma = globalThis as unknown as { __agrichartPrisma?: PrismaClient };
-const prisma = globalForPrisma.__agrichartPrisma ?? new PrismaClient();
+//
+// `new PrismaClient()` throws SYNCHRONOUSLY, at module-evaluation time, if
+// the query engine wasn't generated (e.g. `prisma generate` didn't complete
+// on this platform, or the binary target doesn't match the runtime). That
+// throw happens outside any function body, so no try/catch below can catch
+// it — it would otherwise crash this module's import and, with it, every
+// route that imports it, completely bypassing the "never throws" contract
+// this file exists to uphold. Constructing it defensively here is what
+// makes that contract actually true instead of just documented.
+const globalForPrisma = globalThis as unknown as { __agrichartPrisma?: PrismaClient | null };
+
+function createPrismaClient(): PrismaClient | null {
+  try {
+    return new PrismaClient();
+  } catch (err) {
+    console.error(
+      `[marketData] PrismaClient failed to initialize (${err instanceof Error ? err.message : String(err)}) — all queries will use fallback JSON.`,
+    );
+    return null;
+  }
+}
+
+const prisma = globalForPrisma.__agrichartPrisma ?? createPrismaClient();
 if (process.env.NODE_ENV !== 'production') globalForPrisma.__agrichartPrisma = prisma;
 
-// Resolve relative to this module, not the launch directory.
-const FALLBACK_PATH = path.resolve(__dirname, '..', 'public', 'mandi_prices_fallback.json');
+// Deliberately NOT under public/: Vercel/Netlify serve public/ from a static
+// CDN layer that isn't guaranteed to be present in the serverless function's
+// own filesystem, so reads that work in `next dev` can 404 in production.
+// data/ is ordinary source that Next's build tracer bundles alongside the
+// function. process.cwd() is the one path base Next.js documents as stable
+// across dev and serverless runtimes — __dirname is not: bundlers (Turbopack
+// included) can rewrite it to a virtual build root that doesn't exist on disk.
+const FALLBACK_PATH = path.join(process.cwd(), 'data', 'mandi_prices_fallback.json');
 
 export interface MarketPrice {
   mandi: Mandi['name'];
@@ -76,6 +103,7 @@ async function fromDatabase(
   commodity?: string,
   district?: string,
 ): Promise<MarketPrice[]> {
+  if (!prisma) throw new Error('Prisma client unavailable');
   const rows = await prisma.dailyPrice.findMany({
     where: {
       ...(commodity

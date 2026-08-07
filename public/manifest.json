@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#166534",
-  "background_color": "#0b0f0c",
+  "theme_color": "#171310",
+  "background_color": "#171310",
   "lang": "hi",
   "categories": ["business", "utilities"],
   "icons": [

@@ -4,40 +4,26 @@
  * POST /api/advisory
  *   body: { query: string, location?: string, language: string }
  *
- * Fetches current mandi prices via the resilient data layer, asks Gemini
- * 1.5 Flash for a structured recommendation (responseSchema), and always
- * returns HTTP 200 with a valid advisory payload — Gemini/key/network
- * failures degrade to a static fallback advisory in the requested language.
+ * Fetches current mandi prices via the resilient data layer, asks DeepSeek
+ * (deepseek-chat) for a structured recommendation, and always returns HTTP 200
+ * with a valid advisory payload — key/network/model failures degrade to a
+ * static fallback advisory in the requested language.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI, Type } from '@google/genai';
 import { getLatestMarketPrices } from '../../../lib/marketData';
+import { callDeepSeek, getDeepSeekApiKey } from '../../../lib/deepseek';
 
 export const dynamic = 'force-dynamic';
 
 const SYSTEM_PROMPT =
-  "You are an agricultural market expert advising smallholder Indian farmers. " +
-  "Output JSON matching schema: { recommendedMandi: string, priceDifference: string, " +
-  "action: 'SELL_NOW' | 'HOLD' | 'TRANSPORT', spokenAdvice: string }. " +
-  "The spokenAdvice field must be short (under 30 words), ultra-simple, devoid of " +
-  "technical jargon, and written directly in the requested language (e.g., Hindi, " +
-  "Telugu, Tamil, English).";
-
-const ADVISORY_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    recommendedMandi: { type: Type.STRING },
-    priceDifference: { type: Type.STRING },
-    action: { type: Type.STRING, enum: ['SELL_NOW', 'HOLD', 'TRANSPORT'] },
-    spokenAdvice: { type: Type.STRING },
-  },
-  required: ['recommendedMandi', 'priceDifference', 'action', 'spokenAdvice'],
-} as const;
+  'You are an agricultural market expert advising smallholder Indian farmers. ' +
+  'Output JSON matching this exact schema: { "recommendedMandi": string, "priceDifference": string, "action": "SELL_NOW" | "HOLD" | "TRANSPORT", "spokenAdvice": string }. ' +
+  'The spokenAdvice field must be short (under 30 words), ultra-simple, devoid of ' +
+  'technical jargon, and written directly in the requested language (e.g., Hindi, ' +
+  'Telugu, Tamil, English).';
 
 const VALID_ACTIONS = new Set(['SELL_NOW', 'HOLD', 'TRANSPORT']);
-
-const GEMINI_TIMEOUT_MS = 15_000;
 
 interface Advisory {
   recommendedMandi: string;
@@ -46,7 +32,7 @@ interface Advisory {
   spokenAdvice: string;
 }
 
-/** Static, language-aware fallback used when Gemini is unreachable. */
+/** Static, language-aware fallback used when the LLM is unreachable. */
 function fallbackAdvisory(language: string): Advisory {
   const lang = language.trim().toLowerCase();
   const spoken: Record<string, string> = {
@@ -99,14 +85,14 @@ export async function POST(req: NextRequest) {
   // ---- Market data (never throws — has its own JSON fallback) ------------
   const prices = await getLatestMarketPrices(undefined, location);
 
-  // ---- Gemini structured call --------------------------------------------
-  const apiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? '';
+  // ---- DeepSeek structured call ------------------------------------------
+  const apiKey = getDeepSeekApiKey();
   if (!apiKey) {
-    console.warn('[advisory] no GEMINI_API_KEY/GOOGLE_API_KEY set — serving fallback advisory');
+    console.warn('[advisory] no DEEPSEEK_API_KEY set — serving fallback advisory');
     return NextResponse.json({ ...fallbackAdvisory(language), source: 'fallback' });
   }
 
-  const prompt = [
+  const userPrompt = [
     `Farmer's question: ${query}`,
     location ? `Farmer's location/district: ${location}` : null,
     `Respond in this language: ${language}`,
@@ -114,31 +100,25 @@ export async function POST(req: NextRequest) {
     'Current mandi prices (INR per unit):',
     JSON.stringify(prices, null, 2),
     '',
-    'Based on these prices, advise the farmer. priceDifference must quote the per-unit',
-    'advantage of the recommended mandi over the farmer\'s local option.',
-  ].filter(Boolean).join('\n');
+    "Based on these prices, advise the farmer. priceDifference must quote the per-unit advantage of the recommended mandi over the farmer's local option.",
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: prompt,
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        responseMimeType: 'application/json',
-        responseSchema: ADVISORY_SCHEMA,
-        abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-      },
-    });
+    const text = await callDeepSeek(apiKey, [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: userPrompt },
+    ]);
 
-    const parsed: unknown = JSON.parse(response.text ?? '');
+    const parsed: unknown = JSON.parse(text);
     if (!isAdvisory(parsed)) {
-      throw new Error('Gemini response failed schema guard');
+      throw new Error('DeepSeek response failed schema guard');
     }
-    return NextResponse.json({ ...parsed, source: 'gemini', pricesConsidered: prices.length });
+    return NextResponse.json({ ...parsed, source: 'deepseek', pricesConsidered: prices.length });
   } catch (err) {
     console.warn(
-      `[advisory] Gemini call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback advisory`,
+      `[advisory] DeepSeek call failed (${err instanceof Error ? err.message : String(err)}) — serving fallback advisory`,
     );
     return NextResponse.json({ ...fallbackAdvisory(language), source: 'fallback' });
   }

@@ -19,8 +19,12 @@ async function main() {
   const none = await getLatestMarketPrices('Unobtanium');
   console.log(`unknown commodity: ${none.length} rows (no crash)`);
 
-  const { PrismaClient } = await import('@prisma/client');
-  await new PrismaClient().$disconnect();
+  try {
+    const { PrismaClient } = await import('@prisma/client');
+    await new PrismaClient().$disconnect();
+  } catch {
+    // Engine not generated in this environment — nothing to disconnect.
+  }
   process.exit(0);
 }
 

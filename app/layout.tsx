@@ -1,6 +1,18 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { Kalam } from 'next/font/google';
 import './globals.css';
+
+// Kalam only covers Latin + Devanagari, and is used only for the Latin
+// wordmark/labels below — never for the Hindi/Telugu/Tamil strings in
+// STRINGS, which must render through the system font stack to guarantee
+// correct glyphs. One weight only, to keep this light on rural connections.
+const kalam = Kalam({
+  subsets: ['latin'],
+  weight: '700',
+  variable: '--font-kalam',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'AgriChart AI — Mandi prices in your language',
@@ -31,12 +43,12 @@ export const viewport: Viewport = {
   // Native-app feel: no pinch-to-zoom, no accidental double-tap zoom.
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#166534',
+  themeColor: '#171310',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="hi">
+    <html lang="hi" className={kalam.variable}>
       <body>{children}</body>
     </html>
   );
