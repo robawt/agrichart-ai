@@ -9,5 +9,5 @@
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist"
   },
-  "include": ["types/**/*", "prisma/**/*.ts"]
+  "include": ["types/**/*", "prisma/**/*.ts", "lib/**/*", "scripts/**/*.ts"]
 }
