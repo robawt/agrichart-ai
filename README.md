@@ -1,5 +1,5 @@
 # AgriChart AI
-
+<n>
 Voice-first mandi (agricultural market) price intelligence for smallholder
 Indian farmers, powered by **Groq AI**. A farmer walks into an APMC yard,
 scans a QR code, and talks to a chatbot in their own language — asking
@@ -197,5 +197,6 @@ For a quick hackathon demo, the fallback-JSON path is usually enough.
   as if it were fact — while they're making a real financial decision —
   would be a dark pattern, not a legitimate nudge. The trust signal here is
   the honestly-computable "best of N mandis compared" instead.
-#   a g r i p r o t o  
+#   a g r i p r o t o 
+ 
  
