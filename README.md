@@ -1,21 +1,21 @@
 # AgriChart AI
-<n>
+<br>
 Voice-first mandi (agricultural market) price intelligence for smallholder
 Indian farmers, powered by **Groq AI**. A farmer walks into an APMC yard,
 scans a QR code, and talks to a chatbot in their own language — asking
 about crop prices, mandis, weather impact, or farming schemes — either by
 speaking or typing. Every reply is short, spoken aloud automatically, and
 strictly limited to farming topics.
-
+<br>
 Languages: **Hindi, Telugu, Tamil, Marathi, English** (voice + UI + chat).
-
+<br>
 16 commodities across vegetables, fruits, cash crops, and cereals, priced
 across 4 Telangana mandis with real road distances — enough that "which
 mandi should I sell at" has a genuine, computable answer instead of a
 single hardcoded example.
-
+<br>
 ---
-
+<br>
 ## How it works
 
 ```
@@ -46,14 +46,14 @@ single hardcoded example.
  scripts/scrape_prices.py ──▶ data.gov.in (Agmarknet) ──▶ upsert into
  prisma/dev.db ──▶ atomic dump of data/mandi_prices_fallback.json
 ```
-
+<br>
 `app/api/advisory/route.ts` and `app/api/predictions/route.ts` (structured
 one-shot advisory + 5-crop forecast) still exist and still work — the chat
 UI just doesn't call them anymore. Worth knowing if a judge asks "what's
 this other route for."
-
+<br>
 ### Pieces
-
+<br>
 | Path | Role |
 |---|---|
 | `app/page.tsx` | Chat UI: language switcher (5 languages), a single dominant mic as the hero action, a unit toggle (quintal/crate/bag), a horizontally-scrolling 16-crop carousel, quick-action chips, a scrolling message log that holds both chat replies and mandi-comparison cards, character-by-character typewriter effect, automatic text-to-speech per message, manual 🔊 replay. All touch targets ≥ 40px. |
@@ -70,9 +70,9 @@ this other route for."
 | `lib/marketData.ts` | `getLatestMarketPrices(commodity?, district?)`. Prisma-first, serves `data/mandi_prices_fallback.json` on throw or empty result. Never rejects. Each row now carries `distanceKm` (road distance from the farmer's home mandi) for the comparison route. |
 | `scripts/scrape_prices.py` | Fetches Agmarknet prices via data.gov.in, upserts into SQLite, atomically rewrites the fallback JSON. Degrades gracefully at every stage. |
 | `prisma/schema.prisma` / `prisma/seed.ts` | Mandi (now with `distanceKm`), Commodity, DailyPrice models. Seed: 16 commodities × 4 mandis × 7 days = 448 rows, idempotent. |
-
+<br>
 ### Design contracts (do not break)
-
+<br>
 1. **The data layer and chat API never throw.** Every failure path
    degrades to the fallback JSON / a static localized reply. Keep it that
    way. (`app/api/advisory` and `/predictions` still hold this contract
@@ -86,11 +86,11 @@ this other route for."
    only as `http`/`https`; QR generation failure renders a message, not a 500.
 
 ---
-
+<br>
 ## Run it
 
 ### Prereqs
-
+<br>
 - Node 22+ and npm
 - `uv` (for the Python scraper — never `pip install` globally on this host)
 - Optional API keys (the app runs without them, in fallback mode):
@@ -98,7 +98,7 @@ this other route for."
   - `DATA_GOV_IN_API_KEY` — live Agmarknet fetches (without it: seed/fallback data)
 
 ### Setup
-
+<br>
 ```bash
 npm install
 # Copy the example env and add your keys
@@ -108,7 +108,7 @@ npx prisma db seed                            # 140 rows of demo prices
 ```
 
 ### Develop
-
+<br>
 ```bash
 npx next dev -p 3100
 # UI:        http://localhost:3100/
